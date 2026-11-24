@@ -1736,14 +1736,29 @@ window.addEventListener('load', function () {
   db.ref('caixaMovimentos').on('value', function(s){ allCaixaMovs = s.val() || {}; caixaCarregada = true; renderDepositosCard(); renderPosicaoFinanceira(); });
   db.ref('cofreMovimentos').on('value', function(s){ allCofreMovs = s.val() || {}; cofreCarregada = true; renderCofreDashboard(); renderDepositosCard(); renderPosicaoFinanceira(); });
   db.ref('caixaContagens').on('value', function(s){ allCaixaContagens = s.val() || {}; contagensCaixaCarregadas = true; renderPosicaoFinanceira(); });
-  db.ref('contasBancarias').on('value', function(s){
-    allContas = s.val() || {};
+  // Só contasBancarias/{conta}/saldo de cada conta — nunca o nó inteiro: desde
+  // a v6 do eb_sync cada conta guarda também movimentosBrutos (a resposta
+  // inteira do banco) e _estado, que aqui só pesariam. Uma conta nova tem de
+  // ser acrescentada aqui (e ao eb_sync.py). Desenha-se quando todos os
+  // saldos chegaram, e mudanças que chegam juntas dão um único redesenho.
+  var CONTAS_BANCARIAS = ['abanca', 'revolut'];
+  var saldosLidos = {}, saldosMudancaAgendada = false;
+  CONTAS_BANCARIAS.forEach(function(slug){ db.ref('contasBancarias/' + slug + '/saldo').on('value', function(s){
+    var saldo = s.val();
+    if (saldo === null) delete allContas[slug]; else allContas[slug] = { saldo: saldo };
+    saldosLidos[slug] = true;
+    if (saldosMudancaAgendada) return;
+    saldosMudancaAgendada = true;
+    setTimeout(function(){
+    saldosMudancaAgendada = false;
+    if (CONTAS_BANCARIAS.some(function(x){ return !saldosLidos[x]; })) return;
     contasCarregadas = true;
     contaSaldo = (allContas[CONTA_RECONCILIACAO] || {}).saldo || null;
     renderSaldoBanco();
     renderCartaoContas();
     renderPosicaoFinanceira();
-  });
+    }, 0);
+  }); });
 
   /* ---------- Armazenamento — DUPLICADO (mrn-dashboard.html, calcularArmazenamento) ---------- */
   var DB_URL = firebaseConfig.databaseURL;

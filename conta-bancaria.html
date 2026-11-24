@@ -554,9 +554,28 @@ window.addEventListener('load', function () {
 
   var movimentos = [];   // já ordenados, o filtro trabalha sobre esta lista
 
-  db.ref('contasBancarias/' + slug).on('value', function(snapshot){
-    var conta = snapshot.val();
+  // Só os dois caminhos que esta página mostra — nunca a conta inteira: desde
+  // a v6 do eb_sync cada conta guarda também movimentosBrutos (a resposta
+  // inteira do banco) e _estado, que aqui só pesariam. Desenha-se quando os
+  // dois chegaram; mudanças que chegam juntas dão um único redesenho.
+  var lido = { saldo: undefined, movimentos: undefined }, mudancaAgendada = false;
+  function erroLeitura(err){
+    mostrarErro('Não foi possível ler do Firebase', err && err.message ? err.message : String(err));
+  }
+  ['saldo', 'movimentos'].forEach(function(campo){
+    db.ref('contasBancarias/' + slug + '/' + campo).on('value', function(snapshot){
+      lido[campo] = snapshot.val();
+      if (mudancaAgendada) return;
+      mudancaAgendada = true;
+      setTimeout(function(){
+        mudancaAgendada = false;
+        if (lido.saldo === undefined || lido.movimentos === undefined) return;
+        aoLerConta({ saldo: lido.saldo, movimentos: lido.movimentos });
+      }, 0);
+    }, erroLeitura);
+  });
 
+  function aoLerConta(conta){
     if (!conta || (!conta.saldo && !conta.movimentos)){
       mostrarErro('Conta não encontrada ou ainda não ligada',
         'Não há dados em contasBancarias/' + slug +
@@ -582,9 +601,7 @@ window.addEventListener('load', function () {
     });
 
     renderMovimentos();
-  }, function(err){
-    mostrarErro('Não foi possível ler do Firebase', err && err.message ? err.message : String(err));
-  });
+  }
 
   function renderSaldo(saldo){
     var valorEl = document.getElementById('saldoValor');

@@ -4370,11 +4370,14 @@ window.addEventListener('load', function () {
   // em qualquer um dos dois nós — ver refDoMovimento() mais abaixo.
   var cofreRefDash = db.ref('cofreMovimentos');
   // Contas bancárias: escritas de fora pelo eb_sync.py (Enable Banking → RTDB).
-  // Um único listener no nó pai — o cartão "Contas Bancárias" descobre as
-  // contas que existirem (o Revolut entra sem alterar código) e a
-  // reconciliação usa a sub-árvore da ABANCA. O dashboard só lê daqui;
-  // escreve sempre em caixaMovimentos, nunca em contasBancarias.
-  var contasRef = db.ref('contasBancarias');
+  // Lê SÓ os caminhos que usa — contasBancarias/{conta}/saldo de cada conta
+  // e contasBancarias/abanca/movimentos para a reconciliação — e nunca o nó
+  // inteiro: desde a v6 do eb_sync cada conta guarda também movimentosBrutos
+  // (a resposta inteira do banco) e _estado, que aqui só pesariam. Uma conta
+  // nova tem de ser acrescentada a CONTAS_BANCARIAS (e ao eb_sync.py).
+  // O dashboard só lê daqui; escreve sempre em caixaMovimentos, nunca em
+  // contasBancarias.
+  var CONTAS_BANCARIAS = ['abanca', 'revolut'];
   var CONTA_RECONCILIACAO = 'abanca';
   var tempsRef = db.ref('lojaTemperaturas');
   var checklistsRef = db.ref('lojaChecklistRegistos');
@@ -4384,7 +4387,7 @@ window.addEventListener('load', function () {
   var allCaixaMovs = {};
   var allCofreMovs = {};
   var allCaixaContagens = {};
-  var allContas = {};        // contasBancarias/ inteiro, tal como está no RTDB
+  var allContas = {};        // { conta: { saldo } } — só o saldo de cada conta de CONTAS_BANCARIAS
   var contaSaldo = null;     // saldo da conta usada na reconciliação
   var allContaMovs = {};     // movimentos dessa mesma conta
   var allTemps = {};
@@ -4837,23 +4840,48 @@ window.addEventListener('load', function () {
     renderPosicaoFinanceira();
   });
 
-  contasRef.on('value', function(snapshot){
-    allContas = snapshot.val() || {};
-    contasCarregadas = true;
+  // Um listener por caminho (saldo de cada conta + movimentos da ABANCA).
+  // Só se desenha quando TODOS chegaram pela primeira vez, e as mudanças que
+  // chegam juntas (o eb_sync grava saldo e movimentos no mesmo PATCH) dão um
+  // único redesenho — tal como antes, com um só listener no nó pai.
+  var contasLidas = {}, movsContaLidos = false, contasMudancaAgendada = false;
+  var movsConta = {};
+  function aoMudarContas(){
+    if (contasMudancaAgendada) return;
+    contasMudancaAgendada = true;
+    setTimeout(function(){
+      contasMudancaAgendada = false;
+      if (!movsContaLidos || CONTAS_BANCARIAS.some(function(s){ return !contasLidas[s]; })) return;
+      contasCarregadas = true;
 
-    // A reconciliação continua a olhar só para a conta da ABANCA; o resto do
-    // nó alimenta o cartão de topo.
-    var conta = allContas[CONTA_RECONCILIACAO] || {};
-    contaSaldo = conta.saldo || null;
-    allContaMovs = conta.movimentos || {};
-    contaMovsCarregados = true;
+      // A reconciliação continua a olhar só para a conta da ABANCA; os saldos
+      // alimentam o cartão de topo.
+      var conta = allContas[CONTA_RECONCILIACAO] || {};
+      contaSaldo = conta.saldo || null;
+      allContaMovs = movsConta || {};
+      contaMovsCarregados = true;
 
-    renderSaldoBanco();
-    renderCartaoContas();
-    renderPosicaoFinanceira();
-    // Corre a cada carregamento da página, assim que as duas pontas
-    // (caixa + banco) estiverem disponíveis — a ordem de chegada não importa.
-    reconciliarDepositos();
+      renderSaldoBanco();
+      renderCartaoContas();
+      renderPosicaoFinanceira();
+      // Corre a cada carregamento da página, assim que as duas pontas
+      // (caixa + banco) estiverem disponíveis — a ordem de chegada não importa.
+      reconciliarDepositos();
+    }, 0);
+  }
+  CONTAS_BANCARIAS.forEach(function(slug){
+    db.ref('contasBancarias/' + slug + '/saldo').on('value', function(snapshot){
+      var saldo = snapshot.val();
+      if (saldo === null) delete allContas[slug];
+      else allContas[slug] = { saldo: saldo };
+      contasLidas[slug] = true;
+      aoMudarContas();
+    });
+  });
+  db.ref('contasBancarias/' + CONTA_RECONCILIACAO + '/movimentos').on('value', function(snapshot){
+    movsConta = snapshot.val() || {};
+    movsContaLidos = true;
+    aoMudarContas();
   });
 
   tempsRef.on('value', function(snapshot){
@@ -5126,10 +5154,10 @@ window.addEventListener('load', function () {
   }
 
   /* ---------- Cartão Contas Bancárias ----------
-     Soma dinamicamente todas as chaves de contasBancarias/ — não assume
-     "abanca". CONTAS_LABEL só dá nomes bonitos e garante que o Revolut
-     aparece como "Não ligado" enquanto o nó não existir; qualquer conta
-     nova que o eb_sync.py escreva aparece na mesma, com o slug por nome. */
+     Soma o saldo de cada conta de CONTAS_BANCARIAS (lido só em
+     contasBancarias/{conta}/saldo, nunca o nó inteiro). CONTAS_LABEL só dá
+     nomes bonitos e garante que uma conta sem saldo aparece como
+     "Não ligado"; uma conta nova tem de entrar em CONTAS_BANCARIAS. */
   var CONTAS_LABEL = { abanca: 'ABANCA', revolut: 'Revolut' };
   // Conta para onde o cartão inteiro navega quando se clica fora das linhas.
   var primeiraContaLigada = null;

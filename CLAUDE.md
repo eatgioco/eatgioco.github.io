@@ -1637,6 +1637,13 @@ lojas/sb154/sonos/comandos/{pushId} — escrito pela centro-de-controlo.html com
    Status bar fica em `black`: não há padding de safe-area, e com `black-translucent` o relógio/bateria
    sobrepunham-se ao header vermelho fixo.
 
+7. **`contasBancarias` lê-se só por caminho, nunca inteiro** (Nov/2026). Nenhuma página escuta
+   `contasBancarias` nem `contasBancarias/{conta}`: só `contasBancarias/{conta}/saldo` e
+   `contasBancarias/{conta}/movimentos`. Desde a v6 do `eb_sync.py` (repo gioco-bank-sync) cada conta
+   guarda também `movimentosBrutos` (a resposta inteira da Enable Banking, para auditoria) e `_estado`,
+   que pesariam em cada abertura. A lista de contas está em `CONTAS_BANCARIAS` no `dashboard.html` e
+   no `mrn-dashboard.html` — uma conta nova entra aí e no `eb_sync.py`.
+
 ## Padrão de desenvolvimento
 
 - HTML puro num único ficheiro por módulo (CSS + JS inline)
