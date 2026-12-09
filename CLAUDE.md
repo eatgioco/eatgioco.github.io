@@ -1946,3 +1946,16 @@ loja") podem aparecer. Mais alguma coisa é fuga do link privado.
 - **Alfredo Giangaspero** — Head of Operations (usa a loja e a caixa)
 - **Mattia Pivetta** — Head of Product
 - **Leonor Borges** — Head of Brand
+
+## Mudança para o Supabase (em curso, ramo `supabase-migracao`)
+
+As regras do Firebase expiram a 01/01/2027. A pasta `supabase/` tem:
+- `migrations/` — o esquema (tabelas, RLS por empresa e papel, auditoria, vistas, Storage). Molde único:
+  `gioco.preparar_tabela(tabela, area, com_loja)` dá a cada tabela as colunas comuns, RLS, rasto, auditoria e
+  o bloqueio de DELETE. Papéis × áreas em `gioco.permissao_padrao()`; ajustes na tabela `permissoes`.
+- `ferramentas/` — `aplicar-migracoes.mjs`, `testes-acesso.mjs` (`--local` corre numa base em memória;
+  contra o Supabase corre numa transacção desfeita no fim) e `copia-firebase.mjs` (lê o Firebase SÓ com GET,
+  repetível, conferência ao cêntimo). `ferramentas/package.json` é a 2.ª excepção a "sem package.json".
+- `relatorios/` — fora do git (podem descrever fraquezas; o repo é público).
+Segredos só no `.env` da raiz (no `.gitignore`); o modelo é o `.env.exemplo`. As páginas continuam no Firebase
+até ao passo 4.
