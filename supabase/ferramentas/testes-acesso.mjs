@@ -126,7 +126,9 @@ try {
     }
   }
   for (const t of porFazer) falhas.push(`(preparação) dependências por resolver em ${t.tabela}`);
-  const comDados = tabelas.filter((t) => semeado.A[t.tabela]);
+  // Tabelas que só se tocam por funções (nem o administrador as lê pela API).
+  const SO_FUNCOES = ['loja_pins'];
+  const comDados = tabelas.filter((t) => semeado.A[t.tabela] && !SO_FUNCOES.includes(t.tabela));
 
   // ================================================================ 1
   // Empresa A não lê nem grava dados da empresa B
@@ -218,6 +220,48 @@ try {
     const r = await tenta(`update caixa_movimentos set anulado_em = now() where id = $1 returning anulado_por`, [semeado.A.caixa_movimentos]);
     verifica(r.ok && r.linhas[0]?.anulado_por === U.gerenteA, '[apagar] anular um movimento de caixa grava quem anulou');
   });
+
+  // ================================================================ PINs da loja
+  {
+    const pA = semeado.A.pessoas;
+    await como('adminA', async () => {
+      verifica(!(await tenta('select pin_hash from loja_pins')).ok, '[pins] nem o administrador lê os hashes dos PINs');
+      verifica(!(await tenta(`select definir_pin_loja($1, '111111')`, [pA])).ok, '[pins] um PIN fraco (seis iguais) é recusado');
+      verifica((await tenta(`select definir_pin_loja($1, '482915')`, [pA])).ok, '[pins] o administrador define um PIN');
+      const h = await q(`select pin_hash from loja_pins where pessoa_id = $1 and anulado_em is null`, [pA]).catch(() => ({ rows: [] }));
+      verifica(h.rows.length === 0, '[pins] mesmo depois de definir, o hash não se lê');
+    });
+    await q(`select set_config('request.jwt.claim.sub', $1, true)`, [U.adminA]);
+    await q(`set local role authenticated`);
+    await q(`select definir_pin_loja($1, '482915')`, [pA]);
+    await q('reset role');
+    const guardado = (await q(`select pin_hash from loja_pins where pessoa_id = $1 and anulado_em is null`, [pA])).rows;
+    verifica(guardado.length === 1 && guardado[0].pin_hash.startsWith('$2') && !guardado[0].pin_hash.includes('482915'), '[pins] o PIN fica guardado em bcrypt, nunca em texto');
+    await como('staffA', async () => {
+      verifica((await q(`select verificar_pin_loja($1, '482915') as v`, [pA])).rows[0].v === true, '[pins] o staff confirma o PIN certo');
+      verifica((await q(`select verificar_pin_loja($1, '482916') as v`, [pA])).rows[0].v === false, '[pins] um PIN errado não entra');
+      verifica(!(await tenta(`select definir_pin_loja($1, '739201')`, [pA])).ok, '[pins] o staff não define PINs');
+    });
+    await como('adminB', async () => {
+      verifica((await q(`select verificar_pin_loja($1, '482915') as v`, [pA])).rows[0].v === false, '[pins] outra empresa não confirma PINs da A');
+    });
+    await como('anon', async () => {
+      verifica(!(await tenta(`select verificar_pin_loja($1, '482915')`, [pA])).ok, '[pins] sem sessão não se pergunta por PINs');
+    });
+  }
+
+  // ================================================================ programas de fora (service_role)
+  {
+    const g = (await q(`select table_name, string_agg(privilege_type, ',' order by privilege_type) p
+                        from information_schema.role_table_grants where grantee = 'service_role' and table_schema = 'public'
+                        group by 1`)).rows;
+    const porT = Object.fromEntries(g.map((r) => [r.table_name, r.p.split(',')]));
+    for (const t of tabelas.map((t) => t.tabela).concat(['empresas', 'lojas', 'membros'])) {
+      const p = porT[t] || [];
+      verifica(p.includes('SELECT') && p.includes('INSERT') && p.includes('UPDATE'), `[programas] a chave secreta lê e grava em ${t}`);
+      verifica(!p.includes('DELETE') && !p.includes('TRUNCATE'), `[programas] a chave secreta não apaga em ${t}`);
+    }
+  }
 
   // ================================================================ 3
   // Cada papel só faz o que lhe é permitido

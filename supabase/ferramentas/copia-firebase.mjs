@@ -408,7 +408,11 @@ for (const disp of ['ac', 'sonos']) {
   }
 }
 const tla = FB.testeLojaApp || {};
-for (const [k, v] of ent(tla.pins)) add('loja_app_teste', { id: idDe('testeLojaApp', 'pins', k), loja_id: LOJA, tipo: 'pin', dados: { ...v, pessoa_id: ref('pessoas', k) }, chave_origem: `testeLojaApp/pins/${k}` });
+// PINs: o Firebase só tem SHA-256("pessoa:PIN"), que para 6 dígitos se adivinha em
+// segundos. No Supabase vão para loja_pins em bcrypt (feito na base, abaixo) e o
+// SHA-256 nunca fica guardado em tabela nenhuma.
+const pinsFb = ent(tla.pins).filter(([, v]) => v && /^[0-9a-f]{64}$/.test(v.hash || ''))
+  .map(([k, v]) => ({ id: idDe('testeLojaApp', 'pins', k), pessoa: ref('pessoas', k), sha: v.hash, definido_em: ts(v.criadoEm), chave_origem: `testeLojaApp/pins/${k}` }));
 for (const [k, v] of ent(tla.equipamentos)) add('loja_app_teste', { id: idDe('testeLojaApp', 'equipamentos', k), loja_id: LOJA, tipo: 'equipamento', dados: v, chave_origem: `testeLojaApp/equipamentos/${k}` });
 for (const [d, grupos] of ent(tla.registos)) for (const [g, itens] of ent(grupos)) for (const [k, v] of ent(itens)) {
   const id = idDe('testeLojaApp', 'registos', d, g, k);
@@ -553,6 +557,26 @@ try {
     gravacao[t] = { unicos: unicos.length, alterados };
     process.stdout.write(`  ${t}: ${unicos.length} registos (${alterados} novos ou alterados)                 \n`);
   }
+  // PINs da loja em bcrypt. Um PIN que já lá está e continua certo não se refaz
+  // (o bcrypt tem sal aleatório: refazer dava sempre "alterado").
+  let pinsAlterados = 0;
+  for (const p of pinsFb) {
+    if (!p.pessoa) continue;
+    const r = await db.query(`insert into public.loja_pins as x (id, empresa_id, pessoa_id, pin_hash, definido_em, chave_origem)
+      values ($1, $2, $3, extensions.crypt($4, extensions.gen_salt('bf', 10)), $5, $6)
+      on conflict (id) do update set pin_hash = excluded.pin_hash, definido_em = excluded.definido_em, anulado_em = null
+      where extensions.crypt($4, x.pin_hash) <> x.pin_hash or x.anulado_em is not null returning id`,
+      [p.id, EMPRESA, p.pessoa, p.sha, p.definido_em, p.chave_origem]);
+    pinsAlterados += r.rows.length;
+  }
+  // Os PINs que a primeira cópia (passo 2) pôs em loja_app_teste com o SHA-256:
+  // limpa-se o hash e anula-se o registo (apagar está proibido). Sem auditoria
+  // nesta limpeza, para o SHA-256 não ficar copiado no "antes" da auditoria.
+  const limpos = await db.query(`update public.loja_app_teste set dados = '{}'::jsonb, anulado_em = coalesce(anulado_em, now())
+    where empresa_id = $1 and tipo = 'pin' and dados <> '{}'::jsonb returning id`, [EMPRESA]);
+  gravacao.loja_pins = { unicos: pinsFb.length, alterados: pinsAlterados, limpos_em_loja_app_teste: limpos.rows.length };
+  process.stdout.write(`  loja_pins: ${pinsFb.length} PINs em bcrypt (${pinsAlterados} novos ou alterados; ${limpos.rows.length} cópias antigas limpas)\n`);
+
   // um único registo na auditoria a resumir a importação
   await db.query(`select set_config('gioco.sem_auditoria', 'off', false)`);
   await db.query(`insert into auditoria (empresa_id, tabela, acao, depois) values ($1, 'importacao_firebase', 'INSERT', $2)`,

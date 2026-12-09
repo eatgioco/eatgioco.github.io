@@ -9,7 +9,7 @@ export const PASTA_MIGRACOES = join(PASTA_SUPABASE, 'migrations');
 
 const SHIM_SUPABASE = `
 create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-create schema auth; create schema storage;
+create schema auth; create schema storage; create schema extensions;
 create table auth.users (id uuid primary key, email text);
 create or replace function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -25,7 +25,8 @@ grant select, insert, update, delete on storage.objects to authenticated;
 export async function abrir({ local = false } = {}) {
   if (local) {
     const { PGlite } = await import('@electric-sql/pglite');
-    const pg = new PGlite();
+    const { pgcrypto } = await import('@electric-sql/pglite/contrib/pgcrypto');
+    const pg = new PGlite({ extensions: { pgcrypto } });
     await pg.exec(SHIM_SUPABASE);
     return {
       local: true,
