@@ -8,7 +8,7 @@ set PY="C:\Program Files\Python312\python.exe"
 set FB=https://gioco-fornecedores-default-rtdb.europe-west1.firebasedatabase.app/lojas/sb154/sonos
 
 ssh %POS% "if not exist C:\gioco\sonos mkdir C:\gioco\sonos"
-scp servicos\sonos\sonos_bridge.py servicos\sonos\teste_teclas.py %POS%:C:/gioco/sonos/
+scp servicos\sonos\sonos_bridge.py servicos\comum\destino.py servicos\sonos\teste_teclas.py %POS%:C:/gioco/sonos/
 ssh %POS% "pip install -q soco==0.31.2 requests"
 
 echo == teste em foreground (30 s) ==

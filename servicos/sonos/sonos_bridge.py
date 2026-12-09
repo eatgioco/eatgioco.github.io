@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-gioco-sonos-bridge — ponte entre as colunas Sonos da loja (LAN) e o Firebase.
+gioco-sonos-bridge — ponte entre as colunas Sonos da loja (LAN) e o Firebase
+(ou o Supabase, com GIOCO_DESTINO=supabase — ver destino.py).
 
 Corre no PC do POS da loja (sb154) como tarefa agendada (SYSTEM), no mesmo
 molde do ac_bridge.py. Não há segredos neste ficheiro nem ficheiro de chave:
@@ -31,7 +32,8 @@ Ciclo:
     lojas/{loja}/sonos/diario/{AAAA-MM-DD} (totais absolutos, ver Diario);
 
 Todas as escritas levam ?print=silent e todos os pedidos usam uma única
-requests.Session (poupa downloads do RTDB).
+requests.Session (poupa downloads do RTDB). Os pedidos REST vivem no
+destino.py (ao lado deste ficheiro no POS; servicos/comum/ no repo).
   - no arranque lê lojas/{loja}/sonos/config/predefinicoes (níveis de volume
     da página) e, SÓ se o nó não existir, cria-o uma vez com os defaults —
     nunca mais escreve lá.
@@ -50,6 +52,9 @@ Variáveis de ambiente (todas opcionais):
   SONOS_BRIDGE_LOG         caminho do log (default C:\\gioco\\sonos\\sonos_bridge.log)
   FIREBASE_AUTH            token para ?auth= no REST (quando as Rules fecharem)
   FIREBASE_URL             base do RTDB (default o do GIOCO)
+  GIOCO_DESTINO            firebase (default) | supabase — ver destino.py
+  GIOCO_SUPABASE_ENV       ficheiro com SUPABASE_URL/SUPABASE_SECRET_KEY
+                           (default C:\\gioco\\sonos\\supabase.env)
 """
 
 import asyncio
@@ -61,9 +66,13 @@ import time
 from datetime import datetime, timedelta, timezone
 from logging.handlers import RotatingFileHandler
 
-import requests
 import soco
 from soco import SoCo
+
+# destino.py: ao lado deste ficheiro no POS; em servicos/comum/ no repo.
+_AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(_AQUI, "..", "comum"))
+import destino  # noqa: E402
 
 # ---------------------------------------------------------------- config
 
@@ -72,15 +81,10 @@ IP_FALLBACK = os.environ.get("SONOS_BRIDGE_IP", "").strip()
 VOLUME_MAX = int(os.environ.get("SONOS_BRIDGE_VOLUME_MAX", "60"))
 LOJA = os.environ.get("SONOS_BRIDGE_LOJA", "sb154")
 LOG_PATH = os.environ.get("SONOS_BRIDGE_LOG", r"C:\gioco\sonos\sonos_bridge.log")
-FIREBASE_URL = os.environ.get(
-    "FIREBASE_URL",
-    "https://gioco-fornecedores-default-rtdb.europe-west1.firebasedatabase.app",
-).rstrip("/")
-FIREBASE_AUTH = os.environ.get("FIREBASE_AUTH", "").strip()
+SUPABASE_ENV = r"C:\gioco\sonos\supabase.env"
 
 INTERVALO_ESTADO = 3         # s entre leituras da zona
 INTERVALO_COMANDOS = 5       # s entre consultas de comandos pendentes
-INDICE_RETENTAR = 10 * 60    # s: sem índice, volta a tentar a query filtrada
 INTERVALO_INVENTARIO = 600   # s entre espelhos de favoritos/unidades
 INTERVALO_FILA = 30          # s entre leituras da fila (PUT só se mudou)
 INTERVALO_DIARIO = 5 * 60    # s entre PATCH do acumulador do dia
@@ -95,16 +99,15 @@ HORA_LOJA = (12, 23)         # [12h, 23h[ hora local do POS — igual ao cartão
 EQ_MIN, EQ_MAX = -10, 10     # graves/agudos aceites pela Sonos
 # Níveis de volume que a página oferece. Semeados UMA vez em config/predefinicoes:
 # a partir daí mandam os valores do Firebase e o serviço nunca mais escreve lá.
-PREDEFINICOES = {"abertura": 25, "normal": 38, "cheio": 50}
+VOLUMES_PREDEFINIDOS = {"abertura": 25, "normal": 38, "cheio": 50}
 
-BASE_PATH = f"lojas/{LOJA}/sonos"
-ESTADO_PATH = f"{BASE_PATH}/estado"
-COMANDOS_PATH = f"{BASE_PATH}/comandos"
-FAVORITOS_PATH = f"{BASE_PATH}/favoritos"
-UNIDADES_PATH = f"{BASE_PATH}/unidades"
-FILA_PATH = f"{BASE_PATH}/fila"
-DIARIO_PATH = f"{BASE_PATH}/diario"
-PREDEFINICOES_PATH = f"{BASE_PATH}/config/predefinicoes"
+# Partes do nó lojas/{loja}/sonos (os comandos são tratados no destino.py).
+ESTADO = "estado"
+FAVORITOS = "favoritos"
+UNIDADES = "unidades"
+FILA = "fila"
+DIARIO = "diario"
+PREDEFINICOES = "config/predefinicoes"
 
 # ---------------------------------------------------------------- log
 
@@ -146,47 +149,12 @@ def como_bool(v):
     raise ValueError(f"valor booleano inválido: {v!r}")
 
 
-# ---------------------------------------------------------------- firebase REST
+# ---------------------------------------------------------------- destino
 
-# Uma só sessão HTTP para todos os pedidos: reaproveita a ligação TLS em vez de
-# abrir uma nova a cada pedido (menos tráfego e menos latência). Os pedidos ao
-# Firebase correm todos no thread do loop asyncio (nunca em to_thread), por
-# isso não há acesso concorrente à sessão.
-SESSAO = requests.Session()
-_JSON = {"Content-Type": "application/json; charset=utf-8"}
-
-
-def _url(path: str, **params) -> str:
-    if FIREBASE_AUTH:
-        params["auth"] = FIREBASE_AUTH
-    q = "&".join(f"{k}={v}" for k, v in params.items())
-    return f"{FIREBASE_URL}/{path}.json" + (f"?{q}" if q else "")
-
-
-def fb_get(path: str, **params):
-    r = SESSAO.get(_url(path, **params), timeout=10)
-    r.raise_for_status()
-    return r.json()
-
-
-def fb_put(path: str, valor):
-    """Escreve UM nó nosso (set). Nunca usar acima do nó que é nosso.
-    print=silent: o RTDB responde 204 sem ecoar o valor escrito (não o usamos)."""
-    r = SESSAO.put(_url(path, print="silent"),
-                   data=json.dumps(valor, ensure_ascii=False).encode("utf-8"),
-                   headers=_JSON, timeout=10)
-    r.raise_for_status()
-
-
-def fb_patch_folhas(path: str, dados: dict):
-    """PATCH raso (só chaves de primeiro nível, sem '/' nas chaves) num nó
-    nosso. As chaves são todas folhas directas de `path`, não caminhos
-    profundos. print=silent como no fb_put."""
-    assert all("/" not in k for k in dados), "PATCH só com folhas directas"
-    r = SESSAO.patch(_url(path, print="silent"),
-                     data=json.dumps(dados, ensure_ascii=False).encode("utf-8"),
-                     headers=_JSON, timeout=10)
-    r.raise_for_status()
+# Firebase (omissão) ou Supabase, conforme GIOCO_DESTINO. Os pedidos REST
+# correm todos no thread do loop asyncio (nunca em to_thread), numa só
+# requests.Session, por isso não há acesso concorrente à sessão.
+DEST = destino.abrir("sonos", LOJA, log, SUPABASE_ENV, "ponte_sonos")
 
 
 # ---------------------------------------------------------------- Sonos (bloqueante; corre em to_thread)
@@ -522,7 +490,7 @@ class Diario:
     def _abrir(self, dia: str):
         z = self._zero()
         try:
-            antigo = fb_get(f"{DIARIO_PATH}/{dia}") or {}
+            antigo = DEST.ler(f"{DIARIO}/{dia}") or {}
         except Exception as e:
             log.warning("não li o diário de %s (recomeça a zero): %s", dia, e)
             antigo = {}
@@ -613,11 +581,11 @@ class Diario:
         """PATCH raso do dia corrente (e de qualquer dia fechado à espera)."""
         while self.fechados:
             dia, dados = self.fechados[0]
-            fb_patch_folhas(f"{DIARIO_PATH}/{dia}", dados)
+            DEST.atualizar(f"{DIARIO}/{dia}", dados)
             log.info("diário de %s fechado: %.1f min a tocar", dia, dados["minutosATocar"])
             self.fechados.pop(0)
         if self.dia and self.z:
-            fb_patch_folhas(f"{DIARIO_PATH}/{self.dia}", self.dados())
+            DEST.atualizar(f"{DIARIO}/{self.dia}", self.dados())
 
 
 # ---------------------------------------------------------------- Bridge
@@ -633,8 +601,6 @@ class Bridge:
         self.falhas = 0
         self.erro_publicado = False
         self.ler_ja = asyncio.Event()
-        self.indice_ok = True
-        self.indice_falhou_em = 0.0      # time.monotonic() do último 400
         self.fila_escrita = _NADA_ESCRITO  # última fila com PUT bem sucedido
         self.favoritos = []          # lista em memória (com _obj)
         self.toca_desde = None       # ISO: última passagem para PLAYING
@@ -682,12 +648,13 @@ class Bridge:
             self.coord = None
             if self.falhas >= FALHAS_PARA_ALERTA and not self.erro_publicado:
                 try:
-                    fb_patch_folhas(ESTADO_PATH, {"erro": "sem ligação à Sonos", "ligado": False,
-                                                  "atualizadoEm": agora_iso()})
+                    DEST.atualizar(ESTADO, {"erro": "sem ligação à Sonos", "ligado": False,
+                                            "atualizadoEm": agora_iso()})
                     self.erro_publicado = True
                     self.ultima_escrita = datetime.now(timezone.utc)
                 except Exception as e2:
-                    log.error("não consegui publicar o erro no Firebase: %s", e2)
+                    log.error("não consegui publicar o erro no destino: %s", e2)
+            DEST.reportar(False, "sem ligação à Sonos")
             return
 
         self.falhas = 0
@@ -729,7 +696,7 @@ class Bridge:
             dados["atualizadoEm"] = agora_iso()
             dados["erro"] = None            # limpa um erro anterior
             try:
-                fb_patch_folhas(ESTADO_PATH, dados)
+                DEST.atualizar(ESTADO, dados)
                 self.ultimo_estado = estado
                 self.ultima_escrita = agora
                 self.erro_publicado = False
@@ -737,6 +704,7 @@ class Bridge:
                     log.info("estado: %s", json.dumps(sem_posicao(estado), ensure_ascii=False))
             except Exception as e:
                 log.error("PATCH do estado falhou: %s", e)
+        DEST.reportar(True, "Sonos a responder")
 
     def _favorito_atual(self, estado):
         faixa = estado.get("faixa") or {}
@@ -761,8 +729,8 @@ class Bridge:
         publico = {str(i): {k: v for k, v in f.items() if not k.startswith("_")}
                    for i, f in enumerate(favs)}
         try:
-            fb_put(FAVORITOS_PATH, publico if publico else None)
-            fb_put(UNIDADES_PATH, unidades)
+            DEST.escrever(FAVORITOS, publico if publico else None)
+            DEST.escrever(UNIDADES, unidades)
             log.info("inventário: %d favorito(s), %d unidade(s)", len(favs), len(unidades))
         except Exception as e:
             log.error("PUT do inventário falhou: %s", e)
@@ -783,7 +751,7 @@ class Bridge:
         if valor == self.fila_escrita:
             return
         try:
-            fb_put(FILA_PATH, valor)
+            DEST.escrever(FILA, valor)
             self.fila_escrita = valor
         except Exception as e:
             log.error("PUT da fila falhou: %s", e)
@@ -793,7 +761,7 @@ class Bridge:
         defaults; a partir daí mandam os valores do Firebase e o serviço nunca
         mais escreve lá (as predefinições são do utilizador, não do serviço)."""
         try:
-            atual = fb_get(PREDEFINICOES_PATH)
+            atual = DEST.ler(PREDEFINICOES)
         except Exception as e:
             log.warning("não li as predefinições de volume: %s", e)
             return
@@ -801,49 +769,21 @@ class Bridge:
             log.info("predefinições de volume: %s", json.dumps(atual, ensure_ascii=False))
             return
         try:
-            fb_put(PREDEFINICOES_PATH, dict(PREDEFINICOES))
+            DEST.escrever(PREDEFINICOES, dict(VOLUMES_PREDEFINIDOS))
             log.info("predefinições de volume criadas (%s) — nunca mais escritas pelo serviço",
-                     json.dumps(PREDEFINICOES))
+                     json.dumps(VOLUMES_PREDEFINIDOS))
         except Exception as e:
             log.error("PUT das predefinições falhou: %s", e)
 
     # ---- comandos -------------------------------------------------------
 
     def comandos_pendentes(self) -> list:
-        """[(id, comando)] ordenados por pedidoEm. Caminho normal: a query com o
-        índice (database.rules.json), que só descarrega os pendentes. Plano B,
-        se o índice faltar (400): lê os últimos 50 e filtra aqui — muito mais
-        downloads, por isso avisa no log a cada vez e volta a tentar o índice
-        a cada INDICE_RETENTAR."""
-        dados = None
-        if not self.indice_ok and time.monotonic() - self.indice_falhou_em > INDICE_RETENTAR:
-            self.indice_ok = True
-        if self.indice_ok:
-            try:
-                dados = fb_get(COMANDOS_PATH, orderBy='"estado"', equalTo='"pendente"')
-            except requests.HTTPError as e:
-                if e.response is not None and e.response.status_code == 400:
-                    log.warning("sem índice .indexOn em %s — a filtrar localmente (plano B; "
-                                "publicar database.rules.json)", COMANDOS_PATH)
-                    self.indice_ok = False
-                    self.indice_falhou_em = time.monotonic()
-                else:
-                    raise
-        if dados is None:
-            log.warning("plano B: comandos lidos sem índice (últimos 50) em %s", COMANDOS_PATH)
-            dados = fb_get(COMANDOS_PATH, orderBy='"$key"', limitToLast=50) or {}
-            dados = {k: v for k, v in dados.items() if isinstance(v, dict) and v.get("estado") == "pendente"}
-        itens = [(k, v) for k, v in (dados or {}).items() if isinstance(v, dict)]
-        itens.sort(key=lambda kv: str(kv[1].get("pedidoEm", "")))
-        return itens
+        """[(id, comando)] ordenados por pedidoEm (o plano B sem índice do
+        Firebase vive no destino.py)."""
+        return DEST.comandos_pendentes()
 
     def marcar(self, cid: str, estado: str, erro: str = None):
-        # Folha a folha; 'estado' por último para a página só reagir quando
-        # o resto já lá está.
-        fb_put(f"{COMANDOS_PATH}/{cid}/executadoEm", agora_iso())
-        if erro:
-            fb_put(f"{COMANDOS_PATH}/{cid}/erro", erro)
-        fb_put(f"{COMANDOS_PATH}/{cid}/estado", estado)
+        DEST.marcar_comando(cid, estado, erro)
 
     def aplicar(self, tipo: str, valor):
         """Bloqueante (corre em to_thread). ValueError = valor inválido;
@@ -984,12 +924,12 @@ class Bridge:
                 log.error("PATCH do diário falhou: %s", e)
 
     async def run(self):
-        log.info("gioco-sonos-bridge a arrancar — loja %s, coordenadora %s, teto de volume %d, auth REST %s",
-                 LOJA, UID_COORD, VOLUME_MAX, "sim" if FIREBASE_AUTH else "não")
+        log.info("gioco-sonos-bridge a arrancar — loja %s, coordenadora %s, teto de volume %d, destino %s",
+                 LOJA, UID_COORD, VOLUME_MAX, DEST.descricao())
         # Recupera as marcas de tempo de uma execução anterior para o "há X min"
         # da página não voltar a zero a cada reinício do serviço.
         try:
-            antigo = fb_get(ESTADO_PATH) or {}
+            antigo = DEST.ler(ESTADO) or {}
             self.toca_desde = antigo.get("tocaDesde")
             self.parado_desde = antigo.get("paradoDesde")
             self.transporte_anterior = antigo.get("transporte")

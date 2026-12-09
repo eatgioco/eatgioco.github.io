@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-gioco-ac-bridge — ponte entre o A/C Giatsu (módulo Midea, LAN) e o Firebase.
+gioco-ac-bridge — ponte entre o A/C Giatsu (módulo Midea, LAN) e o Firebase
+(ou o Supabase, com GIOCO_DESTINO=supabase — ver destino.py).
 
 Corre no PC do POS da loja (sb154) como tarefa agendada (SYSTEM). Não há
 segredos neste ficheiro: token/key/device id/IP do aparelho vêm de um JSON
@@ -14,7 +15,8 @@ Ciclo:
     pendentes), executa por ordem de pedidoEm e marca 'executado' / 'falhou'.
 
 Todas as escritas levam ?print=silent e todos os pedidos usam uma única
-requests.Session (poupa downloads do RTDB).
+requests.Session (poupa downloads do RTDB). Os pedidos REST vivem no
+destino.py (ao lado deste ficheiro no POS; servicos/comum/ no repo).
 
 Tipos de comando: ligar, desligar, tempAlvo (16–30), modo (cool|heat|fan|dry|
 auto), ventilacao (1–100), ventilacaoPreset (silencioso|baixo|medio|alto|max|
@@ -26,6 +28,9 @@ Variáveis de ambiente (todas opcionais):
   AC_BRIDGE_LOG       caminho do log (default C:\\gioco\\ac\\ac_bridge.log)
   FIREBASE_AUTH       token para ?auth= no REST (quando as Rules fecharem)
   FIREBASE_URL        base do RTDB (default o do GIOCO)
+  GIOCO_DESTINO       firebase (default) | supabase — ver destino.py
+  GIOCO_SUPABASE_ENV  ficheiro com SUPABASE_URL/SUPABASE_SECRET_KEY
+                      (default C:\\gioco\\ac\\supabase.env)
 """
 
 import asyncio
@@ -37,23 +42,22 @@ import time
 from datetime import datetime, timedelta, timezone
 from logging.handlers import RotatingFileHandler
 
-import requests
 from msmart.device import AirConditioner as AC
+
+# destino.py: ao lado deste ficheiro no POS; em servicos/comum/ no repo.
+_AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(_AQUI, "..", "comum"))
+import destino  # noqa: E402
 
 # ---------------------------------------------------------------- config
 
 KEYFILE = os.environ.get("AC_BRIDGE_KEYFILE", r"C:\gioco\ac\ac-sb154-midea.json")
 LOJA = os.environ.get("AC_BRIDGE_LOJA", "sb154")
 LOG_PATH = os.environ.get("AC_BRIDGE_LOG", r"C:\gioco\ac\ac_bridge.log")
-FIREBASE_URL = os.environ.get(
-    "FIREBASE_URL",
-    "https://gioco-fornecedores-default-rtdb.europe-west1.firebasedatabase.app",
-).rstrip("/")
-FIREBASE_AUTH = os.environ.get("FIREBASE_AUTH", "").strip()
+SUPABASE_ENV = r"C:\gioco\ac\supabase.env"
 
 INTERVALO_ESTADO = 30        # s entre leituras do A/C
 INTERVALO_COMANDOS = 5       # s entre consultas de comandos pendentes
-INDICE_RETENTAR = 10 * 60    # s: sem índice, volta a tentar a query filtrada
 HEARTBEAT = 5 * 60           # s: escreve o estado mesmo sem alterações
 COMANDO_VALIDADE = 10 * 60   # s: comandos mais velhos que isto expiram
 FALHAS_PARA_ALERTA = 3       # leituras falhadas seguidas até marcar erro
@@ -83,8 +87,7 @@ PRESETS_INV = {int(v): k for k, v in PRESETS.items()}
 
 FLAGS_BOOL = ("eco", "turbo", "sleep")   # propriedades com setter directo
 
-ESTADO_PATH = f"lojas/{LOJA}/ac/estado"
-COMANDOS_PATH = f"lojas/{LOJA}/ac/comandos"
+ESTADO = "estado"   # parte do nó lojas/{loja}/ac
 
 # ---------------------------------------------------------------- log
 
@@ -126,44 +129,11 @@ def como_bool(v):
     raise ValueError(f"valor booleano inválido: {v!r}")
 
 
-# ---------------------------------------------------------------- firebase REST
+# ---------------------------------------------------------------- destino
 
-# Uma só sessão HTTP para todos os pedidos: reaproveita a ligação TLS em vez de
-# abrir uma nova a cada 5 s (menos tráfego e menos latência). Todos os pedidos
-# correm no thread do loop asyncio, por isso não há acesso concorrente.
-SESSAO = requests.Session()
-_JSON = {"Content-Type": "application/json; charset=utf-8"}
-
-
-def _url(path: str, **params) -> str:
-    if FIREBASE_AUTH:
-        params["auth"] = FIREBASE_AUTH
-    q = "&".join(f"{k}={v}" for k, v in params.items())
-    return f"{FIREBASE_URL}/{path}.json" + (f"?{q}" if q else "")
-
-
-def fb_get(path: str, **params):
-    r = SESSAO.get(_url(path, **params), timeout=10)
-    r.raise_for_status()
-    return r.json()
-
-
-def fb_put(path: str, valor):
-    """Escreve UMA folha (set). Nunca usar num nó pai. print=silent: o RTDB
-    responde 204 sem ecoar o valor escrito (não o usamos)."""
-    r = SESSAO.put(_url(path, print="silent"), data=json.dumps(valor).encode("utf-8"),
-                   headers=_JSON, timeout=10)
-    r.raise_for_status()
-
-
-def fb_patch_folhas(path: str, dados: dict):
-    """PATCH raso (só chaves de primeiro nível, sem '/' nas chaves) num nó folha
-    nosso. É o único PATCH multi-chave permitido: as chaves são todas folhas
-    directas de `path`, não caminhos profundos. print=silent como no fb_put."""
-    assert all("/" not in k for k in dados), "PATCH só com folhas directas"
-    r = SESSAO.patch(_url(path, print="silent"), data=json.dumps(dados).encode("utf-8"),
-                     headers=_JSON, timeout=10)
-    r.raise_for_status()
+# Firebase (omissão) ou Supabase, conforme GIOCO_DESTINO. Os pedidos REST
+# correm todos no thread do loop asyncio, numa só requests.Session.
+DEST = destino.abrir("ac", LOJA, log, SUPABASE_ENV, "ponte_ac")
 
 
 # ---------------------------------------------------------------- A/C
@@ -237,8 +207,6 @@ class Bridge:
         self.falhas = 0
         self.erro_publicado = False
         self.ler_ja = asyncio.Event()
-        self.indice_ok = True
-        self.indice_falhou_em = 0.0  # time.monotonic() do último 400
 
     # ---- estado ---------------------------------------------------------
 
@@ -261,11 +229,12 @@ class Bridge:
             self.dev = None
             if self.falhas >= FALHAS_PARA_ALERTA and not self.erro_publicado:
                 try:
-                    fb_patch_folhas(ESTADO_PATH, {"erro": "sem ligação ao A/C", "atualizadoEm": agora_iso()})
+                    DEST.atualizar(ESTADO, {"erro": "sem ligação ao A/C", "atualizadoEm": agora_iso()})
                     self.erro_publicado = True
                     self.ultima_escrita = datetime.now(timezone.utc)
                 except Exception as e2:
-                    log.error("não consegui publicar o erro no Firebase: %s", e2)
+                    log.error("não consegui publicar o erro no destino: %s", e2)
+            DEST.reportar(False, "sem ligação ao A/C")
             return
 
         self.falhas = 0
@@ -278,7 +247,7 @@ class Bridge:
             dados["atualizadoEm"] = agora_iso()
             dados["erro"] = None            # limpa um erro anterior
             try:
-                fb_patch_folhas(ESTADO_PATH, dados)
+                DEST.atualizar(ESTADO, dados)
                 self.ultimo_estado = estado
                 self.ultima_escrita = agora
                 self.erro_publicado = False
@@ -286,44 +255,17 @@ class Bridge:
                     log.info("estado: %s", json.dumps(estado, ensure_ascii=False))
             except Exception as e:
                 log.error("PATCH do estado falhou: %s", e)
+        DEST.reportar(True, "A/C a responder")
 
     # ---- comandos -------------------------------------------------------
 
     def comandos_pendentes(self) -> list:
-        """[(id, comando)] ordenados por pedidoEm. Caminho normal: a query com o
-        índice (database.rules.json), que só descarrega os pendentes. Plano B,
-        se o índice faltar (400): lê os últimos 50 e filtra aqui — muito mais
-        downloads, por isso avisa no log a cada vez e volta a tentar o índice
-        a cada INDICE_RETENTAR."""
-        dados = None
-        if not self.indice_ok and time.monotonic() - self.indice_falhou_em > INDICE_RETENTAR:
-            self.indice_ok = True
-        if self.indice_ok:
-            try:
-                dados = fb_get(COMANDOS_PATH, orderBy='"estado"', equalTo='"pendente"')
-            except requests.HTTPError as e:
-                if e.response is not None and e.response.status_code == 400:
-                    log.warning("sem índice .indexOn em %s — a filtrar localmente (plano B; "
-                                "publicar database.rules.json)", COMANDOS_PATH)
-                    self.indice_ok = False
-                    self.indice_falhou_em = time.monotonic()
-                else:
-                    raise
-        if dados is None:
-            log.warning("plano B: comandos lidos sem índice (últimos 50) em %s", COMANDOS_PATH)
-            dados = fb_get(COMANDOS_PATH, orderBy='"$key"', limitToLast=50) or {}
-            dados = {k: v for k, v in dados.items() if isinstance(v, dict) and v.get("estado") == "pendente"}
-        itens = [(k, v) for k, v in (dados or {}).items() if isinstance(v, dict)]
-        itens.sort(key=lambda kv: str(kv[1].get("pedidoEm", "")))
-        return itens
+        """[(id, comando)] ordenados por pedidoEm (o plano B sem índice do
+        Firebase vive no destino.py)."""
+        return DEST.comandos_pendentes()
 
     def marcar(self, cid: str, estado: str, erro: str = None):
-        # Folha a folha; 'estado' por último para a página só reagir quando
-        # o resto já lá está.
-        fb_put(f"{COMANDOS_PATH}/{cid}/executadoEm", agora_iso())
-        if erro:
-            fb_put(f"{COMANDOS_PATH}/{cid}/erro", erro)
-        fb_put(f"{COMANDOS_PATH}/{cid}/estado", estado)
+        DEST.marcar_comando(cid, estado, erro)
 
     async def aplicar(self, tipo: str, valor):
         """Traduz um comando validado em alterações no dispositivo e envia-as.
@@ -422,8 +364,8 @@ class Bridge:
             await asyncio.sleep(INTERVALO_COMANDOS)
 
     async def run(self):
-        log.info("gioco-ac-bridge a arrancar — loja %s, A/C %s (id %s), auth REST %s",
-                 LOJA, self.chave["ip"], self.chave["device_id"], "sim" if FIREBASE_AUTH else "não")
+        log.info("gioco-ac-bridge a arrancar — loja %s, A/C %s (id %s), destino %s",
+                 LOJA, self.chave["ip"], self.chave["device_id"], DEST.descricao())
         await asyncio.gather(self.loop_estado(), self.loop_comandos())
 
 

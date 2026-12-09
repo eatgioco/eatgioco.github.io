@@ -29,7 +29,7 @@ automático) — o mesmo padrão do go2rtc.
 ```
 pip install msmart-ng requests
 mkdir C:\gioco\ac
-:: copiar ac_bridge.py e ac-sb154-midea.json para C:\gioco\ac\
+:: copiar ac_bridge.py, ..\comum\destino.py e ac-sb154-midea.json para C:\gioco\ac\
 icacls C:\gioco\ac\ac-sb154-midea.json /inheritance:r /grant:r SYSTEM:F /grant:r Administrators:F
 schtasks /Create /TN gioco-ac-bridge /SC ONSTART /RU SYSTEM /RL HIGHEST /F ^
   /TR "\"C:\Program Files\Python312\python.exe\" C:\gioco\ac\ac_bridge.py"
@@ -49,6 +49,14 @@ Log: `C:\gioco\ac\ac_bridge.log` (rotativo, 5 MB). Nunca contém token/key.
   filtra localmente, escreve `WARNING … plano B` no log a cada consulta e volta a
   tentar o índice de 10 em 10 min.
 - Uma única `requests.Session` para todos os pedidos; escritas com `?print=silent`.
+
+## Firebase ou Supabase
+
+Os pedidos REST vivem em `servicos/comum/destino.py` (no POS, copiado para
+`C:\gioco\ac\`, ao lado do script). `GIOCO_DESTINO=firebase` (omissão) mantém
+tudo como acima; `GIOCO_DESTINO=supabase` lê/escreve `dispositivos_comandos`,
+`dispositivos_estado` e `estado_programas` (`ponte_ac`). Passos da mudança em
+`servicos/INSTALAR-SUPABASE.md`. Testes: `python servicos/testes/testa_destino.py`.
 
 ## Pendente quando as Rules fecharem
 

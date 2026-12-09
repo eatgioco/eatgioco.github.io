@@ -97,7 +97,7 @@ espelhados para uma futura passagem a Spotify Connect.
 ```
 pip install soco==0.31.2 requests
 mkdir C:\gioco\sonos
-:: copiar sonos_bridge.py para C:\gioco\sonos\  (scp servicos/sonos/sonos_bridge.py POS@100.97.211.74:C:/gioco/sonos/)
+:: copiar sonos_bridge.py e ..\comum\destino.py para C:\gioco\sonos\  (scp servicos/sonos/sonos_bridge.py servicos/comum/destino.py POS@100.97.211.74:C:/gioco/sonos/)
 :: teste em foreground (sai sozinho ao fim de 30 s):
 "C:\Program Files\Python312\python.exe" C:\gioco\sonos\sonos_bridge.py --segundos 30
 schtasks /Create /TN gioco-sonos-bridge /SC ONSTART /RU SYSTEM /RL HIGHEST /F ^
@@ -144,6 +144,15 @@ capturar o teclado em exclusivo e o knob não serve.
   filtro local) com `WARNING … plano B` no log e nova tentativa de 10 em 10 min.
 - Uma única `requests.Session`; escritas com `?print=silent`; a fila só é
   escrita quando muda e o diário de 5 em 5 min.
+
+## Firebase ou Supabase
+
+Os pedidos REST vivem em `servicos/comum/destino.py` (no POS, copiado para
+`C:\gioco\sonos\`, ao lado do script). `GIOCO_DESTINO=firebase` (omissão) mantém
+tudo como acima; `GIOCO_DESTINO=supabase` lê/escreve `dispositivos_comandos`,
+`dispositivos_estado` (uma linha por parte: estado, favoritos, fila, unidades,
+config, diario/AAAA-MM-DD) e `estado_programas` (`ponte_sonos`). Passos da
+mudança em `servicos/INSTALAR-SUPABASE.md`.
 
 ## Pendente quando as Rules fecharem
 
