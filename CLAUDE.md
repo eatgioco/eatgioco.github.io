@@ -2003,3 +2003,24 @@ admin/owner/manager/staff). O mapa único é `supabase/ferramentas/lib/nomes-en.
 dos programas passou a `GIOCO_TARGET` (firebase | supabase). Os textos dos ecrãs continuam em português.
 Segredos só no `.env` da raiz (no `.gitignore`); o modelo é o `.env.exemplo`. As páginas continuam no Firebase
 até ao passo 4.
+
+## OS novo em React (pasta `web/`, desde 11/12/2026, ramo `supabase-migracao`)
+
+Decisão do Manel: o OS novo é **feito quase do zero em React**, área a área, ligado ao Supabase. As páginas HTML
+são só referência para o que cada área faz; aproveitam-se a base de dados, os Workers, os programas e as regras.
+Publicado em `backhouse-os.pages.dev/app/` (a Cloudflare corre `scripts/monta-site.sh`, que testa e monta `web/`).
+
+- **As páginas HTML no site novo não gravam no Firebase**: o `monta-site.sh` injeta `scripts/firebase-read-only.js`
+  em cada uma, e a montagem falha se faltar. O site da equipa (ramo `main`) não é tocado.
+- **Vite + TypeScript + Tailwind + shadcn/ui** (a exceção a "sem frameworks, sem build" vale só para `web/`).
+  `cd web && npm run check` = regras + testes + montagem.
+- **Design: ninguém decide nada sem o Manel.** Só o aspeto de base do shadcn/ui. Cores, letras e espaçamentos SÓ em
+  `web/src/theme/tokens.css`; textos SÓ em `web/src/i18n/pt.ts` (`t("chave")`; o eslint recusa texto ou cor nas
+  páginas); logótipo e cor de destaque de cada empresa em `companies.branding` (`logo_url`, `accent`, `accent_foreground`).
+- **Página nova**: componente em `web/src/pages/`, rota em `web/src/app/app.tsx` e endereço em
+  `web/src/config/routes.json` (a Cloudflare serve um ficheiro por endereço).
+- **Entrada**: email + palavra-passe (Supabase Auth; só por convite) para dono e gerentes; nome + PIN para o staff.
+  O PIN é validado em `public.pin_sign_in` (só o `service_role` a chama), através do Worker `servicos/auth/`
+  (`backhouse-os-auth`; secrets `SUPABASE_URL` e `SUPABASE_SECRET_KEY`). Limites: 5 erradas = 15 min; 20 em 24 h = até
+  haver PIN novo; 30 em 15 min da mesma rede. Um PIN só dá acesso de staff. Quem sai da equipa perde-o logo.
+  Sessão por PIN acaba ao fechar o browser. A app sabe o que mostrar por `my_access()`; quem manda é a RLS.

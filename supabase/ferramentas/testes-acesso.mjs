@@ -324,6 +324,46 @@ try {
   await q('update members set active = false where user_id = $1', [U.gerenteA]);
   await como('gerenteA', async () => verifica((await tenta('select id from shifts')).linhas.length === 0, '[papéis] conta desativada deixa de ver tudo'));
 
+
+  // ============================================================ entrada por PIN
+  const pessoaPin = (await q(`insert into people (company_id, name, active) values ($1, 'José Ensaio', true) returning id`, [E.A])).rows[0].id;
+  await q(`insert into store_pins (company_id, person_id, pin_hash, set_at) values ($1, $2, extensions.crypt(gioco.pin_prehash($2, '482915'), extensions.gen_salt('bf', 4)), now())`, [E.A, pessoaPin]);
+  const pin = async (nome, p, ip = 'ip1') => (await q('select pin_sign_in($1, $2, $3) as r', [nome, p, ip])).rows[0].r;
+  for (const papel of ['anon', 'staffA', 'adminA']) await como(papel, async () => {
+    verifica(!(await tenta(`select pin_sign_in('x', '482915', 'ip')`)).ok, `[pin] ${papel} não chama a verificação do PIN directamente`);
+    verifica(!(await tenta(`select add_member_by_email('${E.A}', 'x@x.x', 'x', 'admin', null, null)`)).ok, `[pin] ${papel} não se dá acesso a si próprio`);
+    verifica(!(await tenta(`select pin_link_user('${pessoaPin}', 'x@x.x')`)).ok, `[pin] ${papel} não liga contas`);
+    verifica(!(await tenta(`select * from gioco.pin_attempts`)).ok, `[pin] ${papel} não lê as tentativas`);
+  });
+  verifica((await pin('jose', '482915')).status === 'ok', '[pin] entra com o primeiro nome, sem acentos');
+  verifica((await pin('José Ensaio', '482915')).person_id === pessoaPin, '[pin] entra com o nome inteiro');
+  verifica((await pin('ninguem', '482915')).status === 'wrong', '[pin] nome desconhecido responde como PIN errado');
+  for (let i = 0; i < 5; i++) verifica((await pin('jose', '000001')).status === 'wrong', '[pin] PIN errado é recusado');
+  verifica((await pin('jose', '482915')).status === 'locked', '[pin] à 5.ª errada fecha, mesmo com o PIN certo');
+  await q(`update gioco.pin_attempts set at = at - interval '16 minutes'`);
+  verifica((await pin('jose', '482915')).status === 'ok', '[pin] passados 15 minutos volta a abrir');
+  for (let i = 0; i < 30; i++) await pin('nome' + i, '000001', 'ip9');
+  verifica((await pin('jose', '482915', 'ip9')).status === 'locked', '[pin] muitas erradas da mesma rede fecham a rede');
+  verifica((await pin('jose', '482915', 'ip2')).status === 'ok', '[pin] …e as outras redes continuam');
+  await q(`insert into auth.users (id, email) values ($1, 'pin-ensaio@teste.invalid')`, [U.pin = uid()]);
+  await q(`select pin_link_user($1, 'pin-ensaio@teste.invalid')`, [pessoaPin]);
+  await como('pin', async () => {
+    const a = (await tenta('select my_access() as a')).linhas[0].a;
+    verifica(a.length === 1 && a[0].role === 'staff' && a[0].areas.banking === '' && a[0].areas.cash === 'write', '[pin] quem entra com PIN fica com o papel staff');
+    verifica(!(await tenta(`select access_list('${E.A}')`)).ok, '[pin] staff não vê a lista de acessos');
+    verifica(!(await tenta(`select set_store_pin('${pessoaPin}', '593826')`)).ok, '[pin] staff não muda PINs');
+  });
+  await como('donoA', async () => {
+    verifica((await tenta(`select access_list('${E.A}') as l`)).linhas[0]?.l.some((x) => x.has_pin), '[pin] o dono vê a lista de acessos');
+    verifica(!(await tenta(`select access_list('${E.B}')`)).ok, '[pin] …mas não a de outra empresa');
+  });
+  await q(`insert into contacts (company_id, group_name, name, data) values ($1, 'servicos', 'Privado', '{"privado":true}')`, [E.A]);
+  await como('pin', async () => verifica((await tenta(`select id from contacts where name = 'Privado'`)).linhas.length === 0, '[contactos] staff não vê contactos privados'));
+  await como('donoA', async () => verifica((await tenta(`select id from contacts where name = 'Privado'`)).linhas.length === 1, '[contactos] o dono vê contactos privados'));
+  await q('update people set active = false where id = $1', [pessoaPin]);
+  await como('pin', async () => verifica((await tenta('select my_access() as a')).linhas[0].a.length === 0, '[pin] quem sai da equipa perde o acesso'));
+  verifica((await pin('jose', '482915', 'ip2')).status === 'wrong', '[pin] …e o PIN deixa de abrir');
+
   // ================================================== rasto e auditoria
   await como('staffA', async () => {
     const r = await tenta(`insert into cash_transactions (company_id, store_id, type, amount_cents, created_by, created_at) values ($1, $2, 'in', 1, $3, '2000-01-01') returning id, created_by, created_at`, [E.A, L.A, U.adminA]);

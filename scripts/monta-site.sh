@@ -43,6 +43,15 @@ HTML
 # Que ramo e versão estão no ar (a Cloudflare preenche estas variáveis na montagem).
 printf '{"branch":"%s","commit":"%s"}\n' "${CF_PAGES_BRANCH:-}" "${CF_PAGES_COMMIT_SHA:-}" > "$SAIDA/version.json"
 
+# O OS novo, em React (pasta web/), fica em /app/. Os testes correm antes: se algum falhar, a
+# montagem falha e a versão anterior continua no ar. Cada endereço de routes.json é um ficheiro.
+npm --prefix web ci --no-audit --no-fund
+npm --prefix web run check
+cp -R web/dist "$SAIDA/app"
+for rota in $(node -p "Object.values(require('./web/src/config/routes.json')).join(' ')"); do
+  cp "$SAIDA/app/index.html" "$SAIDA/app/$rota.html"
+done
+
 # Todos os ficheiros nossos que as páginas carregam têm de estar lá.
 faltam=0
 for f in "$SAIDA"/*.html; do
