@@ -49,11 +49,13 @@
   'use strict';
 
   // ===== Azure Document Intelligence =====
-  // A chave fica no código de propósito: o recurso é F0 (gratuito, limitado) e o
-  // risco foi aceite enquanto assim for. Repo público — não copiar este padrão
-  // para chaves com custo.
-  var AZURE_ENDPOINT = "https://gioco-faturas.cognitiveservices.azure.com/";
-  var AZURE_KEY = "1n7yHYxafKNvjqTWi7nya9frEjoaB6SlVgwFTUbrAY3g6dC2dhrAJQQJ99CHACgEuAYXJ3w3AAALACOGXRF1";
+  // Dez/2026: o browser NUNCA fala com o Azure. Os pedidos vão para o Cloudflare
+  // Worker gioco-faturas-proxy (código em servicos/faturas-proxy/), que junta a chave
+  // — guardada SÓ no secret AZURE_KEY desse Worker — e reencaminha. O Worker aceita
+  // só estes dois pedidos (POST de análise e GET do resultado, modelo e versão fixos)
+  // e reescreve o Operation-Location para apontar para ele próprio.
+  // Repo público: nenhuma chave neste ficheiro, nunca.
+  var OCR_ENDPOINT = "https://gioco-faturas-proxy.eatgioco.workers.dev/";
   var AZURE_API_VERSION = "2024-11-30";
   var AZURE_MODEL_ID = "prebuilt-invoice";
   var POLL_INTERVAL_MS = 1500;
@@ -512,7 +514,7 @@
   }
 
   async function enviarEEsperar(base64, dormir, onEspera) {
-    var analyzeUrl = AZURE_ENDPOINT + "documentintelligence/documentModels/" + AZURE_MODEL_ID +
+    var analyzeUrl = OCR_ENDPOINT + "documentintelligence/documentModels/" + AZURE_MODEL_ID +
       ":analyze?api-version=" + AZURE_API_VERSION;
 
     var desdeUltimo = Date.now() - ultimoPostEm;
@@ -520,10 +522,7 @@
     ultimoPostEm = Date.now();
     var postResp = await fetchComTimeout(analyzeUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Ocp-Apim-Subscription-Key': AZURE_KEY
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ base64Source: base64 })
     }, POST_TIMEOUT_MS, 'post');
 
@@ -542,6 +541,10 @@
     if (!operationLocation) {
       throw new Error('Resposta do Azure sem Operation-Location.');
     }
+    // O Worker devolve o polling já apontado para ele; qualquer outro destino é recusado.
+    if (operationLocation.indexOf(OCR_ENDPOINT) !== 0) {
+      throw new Error('Operation-Location fora do proxy de faturas.');
+    }
 
     var start = Date.now();
     var tentativas429 = 0;
@@ -551,9 +554,7 @@
       }
       await dormir(POLL_INTERVAL_MS);
 
-      var pollResp = await fetchComTimeout(operationLocation, {
-        headers: { 'Ocp-Apim-Subscription-Key': AZURE_KEY }
-      }, POLL_FETCH_TIMEOUT_MS, 'poll');
+      var pollResp = await fetchComTimeout(operationLocation, {}, POLL_FETCH_TIMEOUT_MS, 'poll');
       if (pollResp.status === 429) {
         // A análise JÁ está a correr no Azure (a página já contou): repetir o GET com
         // backoff é o que evita reiniciar e gastar outra página.
@@ -654,8 +655,7 @@
   }
 
   global.GiocoFaturas = {
-    AZURE_ENDPOINT: AZURE_ENDPOINT,
-    AZURE_KEY: AZURE_KEY,
+    OCR_ENDPOINT: OCR_ENDPOINT,
     AZURE_API_VERSION: AZURE_API_VERSION,
     AZURE_MODEL_ID: AZURE_MODEL_ID,
     ler: ler,
