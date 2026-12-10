@@ -3,6 +3,8 @@
 // (papéis anon/authenticated/service_role, auth.users, auth.uid(), storage).
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import net from 'node:net';
+import { Duplex } from 'node:stream';
 import { PASTA_SUPABASE, lerEnv, exigir } from './env.mjs';
 
 export const PASTA_MIGRACOES = join(PASTA_SUPABASE, 'migrations');
@@ -43,7 +45,10 @@ export async function abrir({ local = false } = {}) {
   const env = lerEnv();
   exigir(env, ['SUPABASE_DB_URL']);
   const { default: pgmod } = await import('pg');
-  const client = new pgmod.Client({ connectionString: env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } });
+  const opcoes = { connectionString: env.SUPABASE_DB_URL, ssl: { rejectUnauthorized: false } };
+  const proxy = proxyPara(new URL(env.SUPABASE_DB_URL).hostname);
+  if (proxy) opcoes.stream = () => new TunelProxy(proxy);
+  const client = new pgmod.Client(opcoes);
   await client.connect();
   return {
     local: false,
@@ -51,6 +56,54 @@ export async function abrir({ local = false } = {}) {
     exec: (sql) => client.query(sql),
     close: () => client.end(),
   };
+}
+
+// Dentro da sandbox do Claude Code a rede só sai pelo proxy HTTP local
+// (HTTPS_PROXY). O Postgres não é HTTP, por isso abre-se um túnel com CONNECT e
+// o pg fala por dentro dele (o TLS do Postgres continua de ponta a ponta).
+// Fora da sandbox (sem HTTPS_PROXY) a ligação é directa, como sempre.
+function proxyPara(host) {
+  const p = process.env.HTTPS_PROXY || process.env.https_proxy;
+  if (!p) return null;
+  const sem = (process.env.NO_PROXY || process.env.no_proxy || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (sem.some((x) => host === x || host.endsWith('.' + x.replace(/^\./, '')))) return null;
+  return new URL(p);
+}
+class TunelProxy extends Duplex {
+  constructor(proxy) { super(); this.proxy = proxy; this.sock = null; }
+  connect(port, host) {
+    const s = net.connect(Number(this.proxy.port), this.proxy.hostname);
+    const auth = this.proxy.username
+      ? `Proxy-Authorization: Basic ${Buffer.from(decodeURIComponent(this.proxy.username) + ':' + decodeURIComponent(this.proxy.password)).toString('base64')}\r\n` : '';
+    s.once('connect', () => s.write(`CONNECT ${host}:${port} HTTP/1.1\r\nHost: ${host}:${port}\r\n${auth}\r\n`));
+    let buf = Buffer.alloc(0);
+    const cabecalho = (d) => {
+      buf = Buffer.concat([buf, d]);
+      const fim = buf.indexOf('\r\n\r\n');
+      if (fim < 0) return;
+      s.off('data', cabecalho);
+      const linha = buf.subarray(0, buf.indexOf('\r\n')).toString();
+      if (!/^HTTP\/1\.[01] 200/.test(linha)) { this.destroy(new Error(`o proxy recusou a ligação a ${host}:${port} (${linha})`)); s.destroy(); return; }
+      this.sock = s;
+      s.on('data', (x) => { if (!this.push(x)) s.pause(); });
+      s.on('end', () => this.push(null));
+      s.on('error', (e) => this.destroy(e));
+      const resto = buf.subarray(fim + 4);
+      if (resto.length) this.push(resto);
+      this.emit('connect');
+    };
+    s.on('data', cabecalho);
+    s.once('error', (e) => this.destroy(e));
+    return this;
+  }
+  _read() { this.sock?.resume(); }
+  _write(chunk, enc, cb) { this.sock.write(chunk, enc, cb); }
+  _final(cb) { this.sock?.end(); cb(); }
+  _destroy(e, cb) { this.sock?.destroy(); cb(e); }
+  setNoDelay() { return this; }
+  setKeepAlive() { return this; }
+  ref() { return this; }
+  unref() { return this; }
 }
 
 export function listarMigracoes() {

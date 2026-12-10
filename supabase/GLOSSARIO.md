@@ -52,6 +52,9 @@ Este ficheiro é gerado por `supabase/ferramentas/gera-nomes-en.mjs` a partir de
 | configuração corte_dia_operacao_h | business_day_cutoff_hour |
 | configuração debitos_fixos_especiais | multi_part_direct_debits |
 | configuração turnos | shifts |
+| programa copia_seguranca | backup |
+| programa manter_ativo | keep_alive |
+| programa teste_recuperacao | restore_test |
 | pasta de ficheiros faturas | invoices |
 | pasta de ficheiros caixa | cash |
 | pasta de ficheiros loja | store |

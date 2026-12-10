@@ -55,6 +55,7 @@ update public.ingredientes_formatos set tipo = case tipo when 'compra' then 'pur
 alter table public.dispositivos_comandos disable trigger user;
 update public.dispositivos_comandos set estado = case estado when 'pendente' then 'pending' when 'executado' then 'done' when 'falhou' then 'failed' when 'expirado' then 'expired' else estado end;
 alter table public.dispositivos_comandos enable trigger user;
+update public.estado_programas set programa = case programa when 'copia_seguranca' then 'backup' when 'manter_ativo' then 'keep_alive' when 'teste_recuperacao' then 'restore_test' else programa end;
 update public.estado_programas set resultado = case resultado when 'aviso' then 'warning' when 'falhou' then 'failed' else resultado end where resultado is not null;
 update public.configuracao set chave = 'business_day_cutoff_hour' where chave = 'corte_dia_operacao_h';
 update public.configuracao set chave = 'multi_part_direct_debits' where chave = 'debitos_fixos_especiais';

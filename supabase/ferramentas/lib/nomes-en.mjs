@@ -210,6 +210,8 @@ export const ENUMS = {
 export const VALUES = {
   'dispositivos_comandos.estado': { pendente: 'pending', executado: 'done', falhou: 'failed', expirado: 'expired' },
 };
+// job_status.job: names of the programs that report there
+export const JOB_NAMES = { copia_seguranca: 'backup', manter_ativo: 'keep_alive', teste_recuperacao: 'restore_test' };
 export const SETTINGS_KEYS = { corte_dia_operacao_h: 'business_day_cutoff_hour', debitos_fixos_especiais: 'multi_part_direct_debits', turnos: 'shifts' };
 export const BUCKETS = { faturas: 'invoices', caixa: 'cash', loja: 'store' };
 

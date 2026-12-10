@@ -99,6 +99,7 @@ for (const [tc, mapa] of Object.entries(N.ENUMS)) {
   L(`alter table public.${t} drop constraint if exists ${t}_${c}_check;`, `update public.${t} set ${c} = ${caseDe(c, mapa)};`);
 }
 for (const [tc, mapa] of Object.entries(N.VALUES)) { const [t, c] = tc.split('.'); L(`alter table public.${t} disable trigger user;`, `update public.${t} set ${c} = ${caseDe(c, mapa)};`, `alter table public.${t} enable trigger user;`); }
+L(`update public.estado_programas set programa = ${caseDe('programa', N.JOB_NAMES)};`);
 L(`update public.estado_programas set resultado = ${caseDe('resultado', N.JOB_RESULTS)} where resultado is not null;`);
 for (const [a, b] of Object.entries(N.SETTINGS_KEYS)) L(`update public.configuracao set chave = ${lit(b)} where chave = ${lit(a)};`);
 L(`update public.configuracao set valor = jsonb_build_object('first_shift_end_hour', valor -> 'fim_turno_1_h') where chave = 'shifts' and valor ? 'fim_turno_1_h';`);
@@ -209,6 +210,7 @@ const G = ['# Glossário — nomes da base de dados (português → inglês)', '
   ...Object.entries(N.JOB_RESULTS).map(([a, b]) => `| resultado ${a} | ${b} |`),
   ...Object.entries(N.ENUMS).flatMap(([tc, m]) => Object.entries(m).map(([a, b]) => `| ${tc}: ${a} | ${b} |`)),
   ...Object.entries(N.SETTINGS_KEYS).map(([a, b]) => `| configuração ${a} | ${b} |`),
+  ...Object.entries(N.JOB_NAMES).map(([a, b]) => `| programa ${a} | ${b} |`),
   ...Object.entries(N.BUCKETS).map(([a, b]) => `| pasta de ficheiros ${a} | ${b} |`), '',
   '## Tabelas e colunas', ''];
 for (const [t, cs] of Object.entries(cols)) {
