@@ -53,9 +53,9 @@ Log: `C:\gioco\ac\ac_bridge.log` (rotativo, 5 MB). Nunca contém token/key.
 ## Firebase ou Supabase
 
 Os pedidos REST vivem em `servicos/comum/destino.py` (no POS, copiado para
-`C:\gioco\ac\`, ao lado do script). `GIOCO_DESTINO=firebase` (omissão) mantém
-tudo como acima; `GIOCO_DESTINO=supabase` lê/escreve `dispositivos_comandos`,
-`dispositivos_estado` e `estado_programas` (`ponte_ac`). Passos da mudança em
+`C:\gioco\ac\`, ao lado do script). `GIOCO_TARGET=firebase` (omissão) mantém
+tudo como acima; `GIOCO_TARGET=supabase` lê/escreve `device_commands`,
+`device_states` e `job_status` (`ponte_ac`). Passos da mudança em
 `servicos/INSTALAR-SUPABASE.md`. Testes: `python servicos/testes/testa_destino.py`.
 
 ## Pendente quando as Rules fecharem

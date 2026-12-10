@@ -17,6 +17,7 @@ import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { abrir, aplicarMigracoes } from './lib/db.mjs';
 import { lerEnv, exigir, PASTA_RELATORIOS } from './lib/env.mjs';
+import * as N from './lib/nomes-en.mjs';
 
 const ARGS = process.argv.slice(2);
 const LOCAL = ARGS.includes('--local');
@@ -98,7 +99,7 @@ console.log(`Cópia Firebase → ${LOCAL ? 'base de ensaio local' : 'Supabase'}$
 const inicio = Date.now();
 const db = await abrir({ local: LOCAL });
 if (LOCAL) await aplicarMigracoes(db, { log: () => {} });
-await db.query(`select set_config('gioco.sem_auditoria', 'on', false)`);
+await db.query(`select set_config('gioco.skip_audit', 'on', false)`);
 
 const FB = {};
 for (const no of NOS) { process.stdout.write(`  a ler ${no}…\r`); FB[no] = await lerFirebase(no); }
@@ -106,18 +107,32 @@ console.log(`  Firebase lido (${NOS.length} nós).                    `);
 
 const EMPRESA = idDe('empresas', 'gioco');
 const LOJA = idDe('lojas', 'sb154');
-const linhas = {}; // tabela → [registos]
-const origem = {}; // tabela → nº de registos que vieram do Firebase
+const linhas = {}; // English table → [records]
+const origem = {}; // English table → nº de registos que vieram do Firebase
+// O Firebase é português; a base é inglesa. A tradução faz-se SÓ aqui, com o
+// mesmo mapa da migração (lib/nomes-en.mjs): nome da tabela, nomes das colunas
+// e os valores do vocabulário (tipos, estados, chaves de configuração).
+const RESULTADOS = { ok: 'ok', aviso: 'warning', falhou: 'failed', erro: 'failed', diferenca: 'warning', referencia: 'ok', 'nova referência': 'ok' };
 function add(tabela, reg) {
-  (linhas[tabela] ||= []).push({ empresa_id: EMPRESA, ...reg });
+  const col = N.columnMap(tabela);
+  const out = {};
+  for (const [k, v] of Object.entries(tabela === 'empresas' ? reg : { empresa_id: EMPRESA, ...reg })) {
+    if (v === undefined) continue;
+    let x = N.ENUMS[`${tabela}.${k}`]?.[v] ?? N.VALUES[`${tabela}.${k}`]?.[v] ?? v;
+    if (tabela === 'estado_programas' && k === 'resultado' && x != null) x = RESULTADOS[x] ?? x;
+    if (tabela === 'configuracao' && k === 'chave') x = N.SETTINGS_KEYS[x] ?? x;
+    out[col(k)] = x;
+  }
+  (linhas[N.tableEn(tabela)] ||= []).push(out);
 }
 const ficheiros = []; // { bucket, caminho, dataUrl, tabela, id }
 function ficheiro(bucket, tabela, id, dataUrl) {
   if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:')) return null;
   const mime = (dataUrl.match(/^data:([^;,]+)/) || [])[1] || 'application/octet-stream';
   const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf', 'image/webp': 'webp', 'image/heic': 'heic' }[mime] || 'bin';
-  const caminho = `${EMPRESA}/${tabela}/${id}.${ext}`;
-  ficheiros.push({ bucket, caminho, dataUrl, mime, tabela, id });
+  const pasta = tabela === 'faturas_sem_ficha' ? 'invoices_without_record' : N.tableEn(tabela);
+  const caminho = `${EMPRESA}/${pasta}/${id}.${ext}`;
+  ficheiros.push({ bucket: N.BUCKETS[bucket] ?? bucket, caminho, dataUrl, mime, tabela, id });
   return caminho;
 }
 const existe = (no, chave) => !!(FB[no] && FB[no][chave]);
@@ -125,15 +140,14 @@ const ref = (no, chave) => (chave && existe(no, chave) ? idDe(no, chave) : null)
 
 // ============================================================ BASE
 const lojaFb = FB.lojas?.sb154 || {};
-add('empresas', { id: EMPRESA, nome: 'GIOCO', nif: '518717186', chave_origem: undefined });
-delete linhas.empresas[0].empresa_id; delete linhas.empresas[0].chave_origem;
+add('empresas', { id: EMPRESA, nome: 'GIOCO', nif: '518717186' });
 add('lojas', { id: LOJA, codigo: 'sb154', nome: lojaFb.nome || 'São Bento 154', morada: lojaFb.morada || null,
   dados: { cameras: lojaFb.cameras || null }, chave_origem: 'lojas/sb154' });
 const CONFIG = {
   corte_dia_operacao_h: [5, 'Hora de corte do dia de operação: vendas fechadas antes desta hora contam para o dia anterior.'],
   debitos_fixos_especiais: [{ 'Mensalidade Abanca': { movimentos: 2, descritivos: ['MANUTENÇÃO DE CONTA', 'IMP.SELO'] } },
     'Débitos que chegam ao banco em mais de um movimento.'],
-  turnos: [{ fim_turno_1_h: 15 }, 'Corte entre o 1.º e o 2.º turno (hora local).'],
+  turnos: [{ first_shift_end_hour: 15 }, 'Corte entre o 1.º e o 2.º turno (hora local).'],
 };
 for (const [chave, [valor, descricao]] of Object.entries(CONFIG)) add('configuracao', { id: idDe('configuracao', chave), chave, valor, descricao, chave_origem: `(codigo)/${chave}` });
 for (const [k, v] of ent(FB.config)) add('configuracao', { id: idDe('config', k), chave: k, valor: v, chave_origem: `config/${k}` });
@@ -404,7 +418,7 @@ for (const disp of ['ac', 'sonos']) {
   for (const [parte, v] of ent(d)) {
     if (parte === 'comandos') continue;
     if (parte === 'diario') { for (const [dd, x] of ent(v)) add('dispositivos_estado', { id: idDe('lojas/sb154', disp, 'diario', dd), loja_id: LOJA, dispositivo: disp, parte: `diario/${dd}`, dados: x, chave_origem: `lojas/sb154/${disp}/diario/${dd}` }); continue; }
-    add('dispositivos_estado', { id: idDe('lojas/sb154', disp, parte), loja_id: LOJA, dispositivo: disp, parte, dados: { valor: v }, chave_origem: `lojas/sb154/${disp}/${parte}` });
+    add('dispositivos_estado', { id: idDe('lojas/sb154', disp, parte), loja_id: LOJA, dispositivo: disp, parte, dados: { value: v }, chave_origem: `lojas/sb154/${disp}/${parte}` });
   }
 }
 const tla = FB.testeLojaApp || {};
@@ -481,7 +495,7 @@ for (const [d, v] of ent(FB.contextoDiario)) add('contexto_diario', { id: idDe('
 
 // Documentos repetidos (o mesmo talão em dois dias) — contam-se para o relatório.
 const docsVistos = {}; const docsRepetidos = [];
-for (const r of linhas.vendas_documentos || []) { if (docsVistos[r.id]) docsRepetidos.push(`${r.numero} (${docsVistos[r.id]} e ${r.dia_operacao})`); docsVistos[r.id] = r.dia_operacao; }
+for (const r of linhas.sales_documents || []) { if (docsVistos[r.id]) docsRepetidos.push(`${r.number} (${docsVistos[r.id]} e ${r.business_day})`); docsVistos[r.id] = r.business_day; }
 
 // ============================================================ ficheiros
 const ficheirosResultado = { enviados: 0, jaExistiam: 0, falhados: [], bytes: 0 };
@@ -517,7 +531,7 @@ const ORDEM = ['empresas', 'lojas', 'configuracao', 'estado_programas', 'pessoas
   'equipamentos_estados', 'temperaturas', 'checklists_modelo', 'checklists_registos', 'eventos', 'pedidos_loja', 'notificacoes',
   'dispositivos_comandos', 'dispositivos_estado', 'loja_app_teste', 'social_perfil', 'social_metricas_diarias', 'social_posts', 'social_calendario',
   'social_config', 'pessoal_projetos', 'pessoal_obrigacoes', 'pessoal_locais', 'pessoal_vistas', 'pessoal_tarefas', 'pessoal_picks', 'produtos',
-  'saft_importacoes', 'vendas_dias', 'vendas_documentos', 'contexto_diario'];
+  'saft_importacoes', 'vendas_dias', 'vendas_documentos', 'contexto_diario'].map(N.tableEn);
 for (const t of Object.keys(linhas)) if (!ORDEM.includes(t)) throw new Error(`Tabela sem ordem de gravação: ${t}`);
 
 const tipos = {};
@@ -542,11 +556,11 @@ try {
         valores.push(`(${cols.map((c) => {
           let v = r[c] === undefined ? null : r[c];
           if (tipos[t][c] === 'jsonb' && v !== null) v = JSON.stringify(v);
-          if (c === 'criado_em' && v === null) return 'default';
+          if (c === 'created_at' && v === null) return 'default';
           params.push(v); return `$${params.length}`;
         }).join(',')})`);
       }
-      const atualizar = cols.filter((c) => c !== 'id' && c !== 'criado_em');
+      const atualizar = cols.filter((c) => c !== 'id' && c !== 'created_at');
       const sql = `insert into public.${t} as x (${cols.join(',')}) values ${valores.join(',')}
         on conflict (id) do update set ${atualizar.map((c) => `${c} = excluded.${c}`).join(', ')}
         where (${atualizar.map((c) => `x.${c}`).join(',')}) is distinct from (${atualizar.map((c) => `excluded.${c}`).join(',')})
@@ -562,25 +576,25 @@ try {
   let pinsAlterados = 0;
   for (const p of pinsFb) {
     if (!p.pessoa) continue;
-    const r = await db.query(`insert into public.loja_pins as x (id, empresa_id, pessoa_id, pin_hash, definido_em, chave_origem)
+    const r = await db.query(`insert into public.store_pins as x (id, company_id, person_id, pin_hash, set_at, source_key)
       values ($1, $2, $3, extensions.crypt($4, extensions.gen_salt('bf', 10)), $5, $6)
-      on conflict (id) do update set pin_hash = excluded.pin_hash, definido_em = excluded.definido_em, anulado_em = null
-      where extensions.crypt($4, x.pin_hash) <> x.pin_hash or x.anulado_em is not null returning id`,
+      on conflict (id) do update set pin_hash = excluded.pin_hash, set_at = excluded.set_at, voided_at = null
+      where extensions.crypt($4, x.pin_hash) <> x.pin_hash or x.voided_at is not null returning id`,
       [p.id, EMPRESA, p.pessoa, p.sha, p.definido_em, p.chave_origem]);
     pinsAlterados += r.rows.length;
   }
   // Os PINs que a primeira cópia (passo 2) pôs em loja_app_teste com o SHA-256:
   // limpa-se o hash e anula-se o registo (apagar está proibido). Sem auditoria
   // nesta limpeza, para o SHA-256 não ficar copiado no "antes" da auditoria.
-  const limpos = await db.query(`update public.loja_app_teste set dados = '{}'::jsonb, anulado_em = coalesce(anulado_em, now())
-    where empresa_id = $1 and tipo = 'pin' and dados <> '{}'::jsonb returning id`, [EMPRESA]);
-  gravacao.loja_pins = { unicos: pinsFb.length, alterados: pinsAlterados, limpos_em_loja_app_teste: limpos.rows.length };
-  process.stdout.write(`  loja_pins: ${pinsFb.length} PINs em bcrypt (${pinsAlterados} novos ou alterados; ${limpos.rows.length} cópias antigas limpas)\n`);
+  const limpos = await db.query(`update public.store_app_test set data = '{}'::jsonb, voided_at = coalesce(voided_at, now())
+    where company_id = $1 and type = 'pin' and data <> '{}'::jsonb returning id`, [EMPRESA]);
+  gravacao.store_pins = { unicos: pinsFb.length, alterados: pinsAlterados, limpos_em_loja_app_teste: limpos.rows.length };
+  process.stdout.write(`  store_pins: ${pinsFb.length} PINs em bcrypt (${pinsAlterados} novos ou alterados; ${limpos.rows.length} cópias antigas limpas)\n`);
 
   // um único registo na auditoria a resumir a importação
-  await db.query(`select set_config('gioco.sem_auditoria', 'off', false)`);
-  await db.query(`insert into auditoria (empresa_id, tabela, acao, depois) values ($1, 'importacao_firebase', 'INSERT', $2)`,
-    [EMPRESA, JSON.stringify({ quando: new Date().toISOString(), registos: gravacao })]);
+  await db.query(`select set_config('gioco.skip_audit', 'off', false)`);
+  await db.query(`insert into audit_log (company_id, table_name, action, new_values) values ($1, 'firebase_import', 'INSERT', $2)`,
+    [EMPRESA, JSON.stringify({ at: new Date().toISOString(), records: gravacao })]);
   await db.query('commit');
 } catch (e) {
   await db.query('rollback');
@@ -604,7 +618,7 @@ const somar = (obj, mes, item, v) => { const k = `${mes}|${item}`; obj[k] = (obj
 // Vendas: o total do mês que o Firebase guarda (vendas/{mês}/resumo.bruto) e a soma dos talões
 const fbV = {}; for (const [mes, v] of ent(FB.vendas)) if (mes !== 'catalogo' && v?.resumo) somar(fbV, mes, 'total do mês', cent(v.resumo.bruto) || 0);
 const fbVdoc = {}; for (const [mes, dias] of ent(FB.vendasDiario)) for (const [, v] of ent(dias)) for (const [, x] of ent(v.documentos)) somar(fbVdoc, mes, 'soma dos talões', cent(x) || 0);
-const sbV = {}; for (const r of (await db.query('select mes, total_cent from vendas_por_mes where empresa_id = $1', [EMPRESA])).rows) { somar(sbV, r.mes, 'total do mês', Number(r.total_cent)); somar(sbV, r.mes, 'soma dos talões', Number(r.total_cent)); }
+const sbV = {}; for (const r of (await db.query('select month, total_cents from sales_by_month where company_id = $1', [EMPRESA])).rows) { somar(sbV, r.month, 'total do mês', Number(r.total_cents)); somar(sbV, r.month, 'soma dos talões', Number(r.total_cents)); }
 for (const k of new Set([...Object.keys(fbV), ...Object.keys(fbVdoc), ...Object.keys(sbV)])) {
   const [mes, item] = k.split('|');
   conferencia.push({ area: 'Vendas', mes, item, firebase: (item === 'total do mês' ? fbV : fbVdoc)[k] ?? null, supabase: sbV[k] ?? null });
@@ -614,23 +628,23 @@ const fbC = {};
 for (const [, v] of ent(FB.caixaMovimentos)) if (ts(v.dataHora) && v.anulado !== true) somar(fbC, mesLisboa(v.dataHora), `caixa ${v.tipo === 'entrada' ? 'entradas' : 'saídas'}`, cent(v.valor) || 0);
 for (const [, v] of ent(FB.cofreMovimentos)) if (ts(v.dataHora) && v.anulado !== true) somar(fbC, mesLisboa(v.dataHora), `cofre ${v.tipo === 'entrada' ? 'entradas' : 'saídas'}`, cent(v.valor) || 0);
 const sbC = {};
-for (const r of (await db.query('select mes, entradas_cent, saidas_cent from caixa_por_mes where empresa_id = $1', [EMPRESA])).rows) { somar(sbC, r.mes, 'caixa entradas', Number(r.entradas_cent)); somar(sbC, r.mes, 'caixa saídas', Number(r.saidas_cent)); }
-for (const r of (await db.query(`select to_char(data_hora at time zone 'Europe/Lisbon', 'YYYY-MM') as mes, tipo, sum(valor_cent)::bigint as s from cofre_movimentos where empresa_id = $1 and anulado_em is null and data_hora is not null group by 1, 2`, [EMPRESA])).rows)
-  somar(sbC, r.mes, `cofre ${r.tipo === 'entrada' ? 'entradas' : 'saídas'}`, Number(r.s));
+for (const r of (await db.query('select month, in_cents, out_cents from cash_by_month where company_id = $1', [EMPRESA])).rows) { somar(sbC, r.month, 'caixa entradas', Number(r.in_cents)); somar(sbC, r.month, 'caixa saídas', Number(r.out_cents)); }
+for (const r of (await db.query(`select to_char(occurred_at at time zone 'Europe/Lisbon', 'YYYY-MM') as mes, type as tipo, sum(amount_cents)::bigint as s from safe_transactions where company_id = $1 and voided_at is null and occurred_at is not null group by 1, 2`, [EMPRESA])).rows)
+  somar(sbC, r.mes, `cofre ${r.tipo === 'in' ? 'entradas' : 'saídas'}`, Number(r.s));
 for (const k of new Set([...Object.keys(fbC), ...Object.keys(sbC)])) { const [mes, item] = k.split('|'); conferencia.push({ area: 'Caixa', mes, item, firebase: fbC[k] ?? null, supabase: sbC[k] ?? null }); }
 // Banco
 const fbB = {};
 for (const [c, v] of ent(FB.contasBancarias)) for (const [, m] of ent(v.movimentos)) if (dia(m.booking_date)) somar(fbB, m.booking_date.slice(0, 7), `${NOMES_CONTA[c] || c} ${m.credit_debit_indicator === 'CRDT' ? 'créditos' : 'débitos'}`, Math.abs(cent(m.amount) || 0));
 const sbB = {};
-for (const r of (await db.query('select conta, mes, creditos_cent, debitos_cent from banco_por_mes where empresa_id = $1', [EMPRESA])).rows) {
-  somar(sbB, r.mes, `${NOMES_CONTA[r.conta] || r.conta} créditos`, Number(r.creditos_cent)); somar(sbB, r.mes, `${NOMES_CONTA[r.conta] || r.conta} débitos`, Number(r.debitos_cent));
+for (const r of (await db.query('select account_code, month, credits_cents, debits_cents from bank_by_month where company_id = $1', [EMPRESA])).rows) {
+  somar(sbB, r.month, `${NOMES_CONTA[r.account_code] || r.account_code} créditos`, Number(r.credits_cents)); somar(sbB, r.month, `${NOMES_CONTA[r.account_code] || r.account_code} débitos`, Number(r.debits_cents));
 }
 for (const k of new Set([...Object.keys(fbB), ...Object.keys(sbB)])) { const [mes, item] = k.split('|'); if ((fbB[k] || 0) === 0 && (sbB[k] || 0) === 0) continue; conferencia.push({ area: 'Banco', mes, item, firebase: fbB[k] ?? null, supabase: sbB[k] ?? null }); }
 // Custos
 const fbK = {};
-for (const [mes, regs] of ent(FB.custos)) for (const [k, v] of ent(regs)) if (!k.startsWith('_') && v.anulado !== true) somar(fbK, mes, v.rubrica || 'semRubrica', cent(v.valor) || 0);
+for (const [mes, regs] of ent(FB.custos)) for (const [k, v] of ent(regs)) if (!k.startsWith('_') && v.anulado !== true) somar(fbK, mes, v.rubrica || 'uncategorized', cent(v.valor) || 0);
 const sbK = {};
-for (const r of (await db.query('select mes, rubrica, total_cent from custos_por_mes where empresa_id = $1', [EMPRESA])).rows) somar(sbK, r.mes, r.rubrica, Number(r.total_cent));
+for (const r of (await db.query('select month, pnl_category, total_cents from costs_by_month where company_id = $1', [EMPRESA])).rows) somar(sbK, r.month, r.pnl_category, Number(r.total_cents));
 for (const k of new Set([...Object.keys(fbK), ...Object.keys(sbK)])) { const [mes, item] = k.split('|'); conferencia.push({ area: 'Custos', mes, item, firebase: fbK[k] ?? null, supabase: sbK[k] ?? null }); }
 conferencia.sort((a, b) => a.area.localeCompare(b.area) || a.mes.localeCompare(b.mes) || a.item.localeCompare(b.item));
 const naoBate = conferencia.filter((c) => (c.firebase ?? 0) !== (c.supabase ?? 0));

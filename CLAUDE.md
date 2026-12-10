@@ -1957,5 +1957,10 @@ As regras do Firebase expiram a 01/01/2027. A pasta `supabase/` tem:
   contra o Supabase corre numa transacção desfeita no fim) e `copia-firebase.mjs` (lê o Firebase SÓ com GET,
   repetível, conferência ao cêntimo). `ferramentas/package.json` é a 2.ª excepção a "sem package.json".
 - `relatorios/` — fora do git (podem descrever fraquezas; o repo é público).
+**Nomes em inglês (10/12/2026):** a base do Supabase e o código novo usam nomes em inglês (`snake_case`, tabelas no plural,
+`company_id`/`store_id`, dinheiro em `*_cents`, `voided_at`, `created_at`/`updated_at`, `audit_log`, `job_status`; papéis
+admin/owner/manager/staff). O mapa único é `supabase/ferramentas/lib/nomes-en.mjs`; `gera-nomes-en.mjs` gera dele a migração
+`20261210090000_english_names.sql` (renomeia, não recria) e o `supabase/GLOSSARIO.md` (português → inglês). O interruptor
+dos programas passou a `GIOCO_TARGET` (firebase | supabase). Os textos dos ecrãs continuam em português.
 Segredos só no `.env` da raiz (no `.gitignore`); o modelo é o `.env.exemplo`. As páginas continuam no Firebase
 até ao passo 4.

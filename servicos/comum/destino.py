@@ -5,9 +5,9 @@ Um só ficheiro, partilhado pelo ac_bridge.py e pelo sonos_bridge.py. No repo
 vive em servicos/comum/; no POS é COPIADO para a pasta de cada serviço
 (C:\\gioco\\ac\\ e C:\\gioco\\sonos\\), ao lado do script.
 
-Interruptor: GIOCO_DESTINO = firebase (omissão / vazio) | supabase.
+Interruptor: GIOCO_TARGET = firebase (omissão / vazio) | supabase.
 Lido primeiro da variável de ambiente e, se faltar, do ficheiro supabase.env
-do serviço (linha GIOCO_DESTINO=...). Com firebase o comportamento é
+do serviço (linha GIOCO_TARGET=...). Com firebase o comportamento é
 exactamente o de antes — as chamadas REST foram movidas para aqui, não
 reescritas.
 
@@ -20,20 +20,23 @@ As pontes só falam com o destino por "partes" do nó do dispositivo
   atualizar(parte, dados)    → PATCH raso (folhas directas; None apaga a folha)
   comandos_pendentes()       → [(id, {tipo, valor, pedidoEm})] por pedidoEm
   marcar_comando(id, estado, erro=None)
-  reportar(ok, detalhe)      → estado_programas (só Supabase; ritmo do heartbeat)
+  reportar(ok, detalhe)      → job_status (só Supabase; ritmo do heartbeat)
 
-Supabase (PostgREST, chave secreta = papel service_role; sem DELETE):
-  dispositivos_comandos  — uma linha por comando.
-  dispositivos_estado    — uma linha por parte, com os MESMOS id e chave_origem
+Supabase (PostgREST, chave secreta = papel service_role; sem DELETE). Nomes
+da base em inglês (ver supabase/GLOSSARIO.md):
+  device_commands  — uma linha por comando (status pending | done | failed).
+  device_states    — uma linha por parte, com os MESMOS id e source_key
     que a cópia do Firebase (supabase/ferramentas/copia-firebase.mjs):
-      'diario/D'  → id idDe('lojas/{loja}', disp, 'diario', D), dados = o nó;
+      'diario/D'  → id idDe('lojas/{loja}', disp, 'diario', D), data = o nó;
       resto       → id idDe('lojas/{loja}', disp, 1.º segmento),
-                    dados = {valor: <nó>} (o que vem depois do 1.º segmento
-                    fica dentro do valor: config/predefinicoes →
-                    dados.valor.predefinicoes).
+                    data = {value: <nó>} (o que vem depois do 1.º segmento
+                    fica dentro do value: config/predefinicoes →
+                    data.value.predefinicoes).
+    Os ids derivam dos caminhos do Firebase ('empresas', 'lojas/…'): são
+    sementes fixas, não nomes de tabelas, e não mudam.
     Escrita parcial = ler a linha, juntar, gravar a linha inteira (upsert pelo
     id). Só a ponte escreve estas linhas, por isso não há corridas.
-  estado_programas       — 'ponte_ac' / 'ponte_sonos'.
+  job_status       — 'ponte_ac' / 'ponte_sonos' (result ok | warning).
 
 Config do Supabase (nunca no repo): SUPABASE_URL e SUPABASE_SECRET_KEY, da
 variável de ambiente ou do ficheiro supabase.env do serviço (linhas
@@ -51,9 +54,12 @@ import requests
 
 NS = "gioco-os-migracao-firebase"
 EMPRESA_CODIGO = "gioco"
-HEARTBEAT_PROGRAMA = 5 * 60   # s: ritmo do estado_programas (o heartbeat das pontes)
+HEARTBEAT_PROGRAMA = 5 * 60   # s: ritmo do job_status (o heartbeat das pontes)
 INDICE_RETENTAR = 10 * 60     # s: sem índice no RTDB, volta a tentar a query filtrada
 _JSON = {"Content-Type": "application/json; charset=utf-8"}
+# As pontes marcam os comandos em português (é o que o Firebase e a página
+# usam); no Supabase o estado é guardado em inglês.
+ESTADO_COMANDO = {"executado": "done", "falhou": "failed", "expirado": "expired"}
 
 
 def id_de(*partes) -> str:
@@ -83,23 +89,25 @@ def ler_env_ficheiro(caminho) -> dict:
 
 
 def abrir(dispositivo, loja, log, ficheiro_supabase=None, programa=None):
-    """Escolhe o destino pelo interruptor GIOCO_DESTINO."""
+    """Escolhe o destino pelo interruptor GIOCO_TARGET."""
     caminho = os.environ.get("GIOCO_SUPABASE_ENV") or ficheiro_supabase
     ficheiro = ler_env_ficheiro(caminho)
 
     def cfg(nome, omissao=""):
         return (os.environ.get(nome) or ficheiro.get(nome) or omissao).strip()
 
-    qual = cfg("GIOCO_DESTINO", "firebase").lower()
+    if cfg("GIOCO_DESTINO"):
+        raise SystemExit("GIOCO_DESTINO mudou de nome para GIOCO_TARGET (mesmos valores: firebase | supabase)")
+    qual = cfg("GIOCO_TARGET", "firebase").lower()
     if qual in ("", "firebase"):
         return Firebase(dispositivo, loja, log)
     if qual == "supabase":
         url, chave = cfg("SUPABASE_URL"), cfg("SUPABASE_SECRET_KEY")
         if not url or not chave:
-            raise SystemExit(f"GIOCO_DESTINO=supabase mas faltam SUPABASE_URL/SUPABASE_SECRET_KEY "
+            raise SystemExit(f"GIOCO_TARGET=supabase mas faltam SUPABASE_URL/SUPABASE_SECRET_KEY "
                              f"(ambiente ou {caminho})")
         return Supabase(dispositivo, loja, log, url, chave, programa or f"ponte_{dispositivo}")
-    raise SystemExit(f"GIOCO_DESTINO inválido: {qual!r} (firebase | supabase)")
+    raise SystemExit(f"GIOCO_TARGET inválido: {qual!r} (firebase | supabase)")
 
 
 # ====================================================================== Firebase
@@ -205,7 +213,7 @@ class Firebase:
         self._put(f"{self.comandos_path}/{cid}/estado", estado)
 
     def reportar(self, ok: bool, detalhe: str = None):
-        pass   # o Firebase não tem estado_programas
+        pass   # o Firebase não tem job_status
 
 
 # ====================================================================== Supabase
@@ -228,8 +236,8 @@ class Supabase:
         self.loja = loja
         self.rest = url.rstrip("/") + "/rest/v1"
         self.programa = programa
-        self.empresa_id = id_de("empresas", EMPRESA_CODIGO)
-        self.loja_id = id_de("lojas", loja)
+        self.company_id = id_de("empresas", EMPRESA_CODIGO)
+        self.store_id = id_de("lojas", loja)
         self.sessao = requests.Session()
         self.sessao.headers.update({"apikey": chave, "Authorization": f"Bearer {chave}"})
         self.comandos_tratados = 0
@@ -262,19 +270,19 @@ class Supabase:
         return id_de(f"lojas/{self.loja}", self.disp, seg[0]), seg[0], seg[1:], True
 
     def _ler_raiz(self, rid, embrulhado):
-        linhas = self._pedido("GET", "dispositivos_estado", {"id": f"eq.{rid}", "select": "dados"})
+        linhas = self._pedido("GET", "device_states", {"id": f"eq.{rid}", "select": "data"})
         if not linhas:
             return None
-        dados = linhas[0].get("dados") or {}
-        return dados.get("valor") if embrulhado else dados
+        dados = linhas[0].get("data") or {}
+        return dados.get("value") if embrulhado else dados
 
     def _gravar_raiz(self, rid, parte_linha, embrulhado, raiz):
         raiz = _sem_nulos(raiz)
-        dados = {"valor": raiz} if embrulhado else (raiz if raiz is not None else {})
-        self._pedido("POST", "dispositivos_estado", {"on_conflict": "id"}, [{
-            "id": rid, "empresa_id": self.empresa_id, "loja_id": self.loja_id,
-            "dispositivo": self.disp, "parte": parte_linha, "dados": dados,
-            "chave_origem": f"lojas/{self.loja}/{self.disp}/{parte_linha}",
+        dados = {"value": raiz} if embrulhado else (raiz if raiz is not None else {})
+        self._pedido("POST", "device_states", {"on_conflict": "id"}, [{
+            "id": rid, "company_id": self.company_id, "store_id": self.store_id,
+            "device": self.disp, "part": parte_linha, "data": dados,
+            "source_key": f"lojas/{self.loja}/{self.disp}/{parte_linha}",
         }], prefer="resolution=merge-duplicates,return=minimal")
 
     # ---- interface ------------------------------------------------------
@@ -314,41 +322,42 @@ class Supabase:
         self.escrever(parte, atual)
 
     def comandos_pendentes(self) -> list:
-        linhas = self._pedido("GET", "dispositivos_comandos", {
-            "dispositivo": f"eq.{self.disp}", "loja_id": f"eq.{self.loja_id}",
-            "estado": "eq.pendente", "anulado_em": "is.null",
-            "order": "pedido_em.asc.nullsfirst", "select": "id,tipo,valor,pedido_em",
+        linhas = self._pedido("GET", "device_commands", {
+            "device": f"eq.{self.disp}", "store_id": f"eq.{self.store_id}",
+            "status": "eq.pending", "voided_at": "is.null",
+            "order": "requested_at.asc.nullsfirst", "select": "id,type,value,requested_at",
         }) or []
-        return [(l["id"], {"tipo": l.get("tipo"), "valor": l.get("valor"), "pedidoEm": l.get("pedido_em")})
+        # As pontes trabalham com o formato do Firebase ({tipo, valor, pedidoEm}).
+        return [(l["id"], {"tipo": l.get("type"), "valor": l.get("value"), "pedidoEm": l.get("requested_at")})
                 for l in linhas]
 
     def marcar_comando(self, cid: str, estado: str, erro: str = None):
         # Uma só escrita na linha: executado_em, erro e estado mudam juntos,
         # por isso a página nunca vê o estado antes do resto.
-        corpo = {"executado_em": _agora_iso(), "estado": estado}
+        corpo = {"executed_at": _agora_iso(), "status": ESTADO_COMANDO.get(estado, estado)}
         if erro:
-            corpo["erro"] = erro
-        self._pedido("PATCH", "dispositivos_comandos", {"id": f"eq.{cid}"}, corpo,
+            corpo["error"] = erro
+        self._pedido("PATCH", "device_commands", {"id": f"eq.{cid}"}, corpo,
                      prefer="return=minimal")
         self.comandos_tratados += 1
 
     def reportar(self, ok: bool, detalhe: str = None):
-        """estado_programas ao ritmo do heartbeat (ou logo, se o resultado
+        """job_status ao ritmo do heartbeat (ou logo, se o resultado
         mudou). Nunca deita a ponte abaixo."""
-        resultado = "ok" if ok else "aviso"
+        resultado = "ok" if ok else "warning"
         agora = time.monotonic()
         if (self.ultimo_reporte is not None and resultado == self.ultimo_resultado
                 and agora - self.ultimo_reporte < HEARTBEAT_PROGRAMA):
             return
-        corpo = {"empresa_id": self.empresa_id, "programa": self.programa,
-                 "ultima_execucao": _agora_iso(), "resultado": resultado, "detalhe": detalhe,
-                 "dados": {"comandos_tratados": self.comandos_tratados}}
+        corpo = {"company_id": self.company_id, "job": self.programa,
+                 "last_run_at": _agora_iso(), "result": resultado, "detail": detalhe,
+                 "data": {"commands_handled": self.comandos_tratados}}
         if ok:
-            corpo["ultimo_ok"] = corpo["ultima_execucao"]
+            corpo["last_ok_at"] = corpo["last_run_at"]
         try:
-            self._pedido("POST", "estado_programas", {"on_conflict": "empresa_id,programa"}, [corpo],
+            self._pedido("POST", "job_status", {"on_conflict": "company_id,job"}, [corpo],
                          prefer="resolution=merge-duplicates,return=minimal")
             self.ultimo_reporte = agora
             self.ultimo_resultado = resultado
         except Exception as e:
-            self.log.warning("estado_programas falhou: %s", e)
+            self.log.warning("job_status falhou: %s", e)

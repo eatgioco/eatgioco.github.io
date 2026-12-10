@@ -26,8 +26,13 @@ export async function abrir({ local = false } = {}) {
   if (local) {
     const { PGlite } = await import('@electric-sql/pglite');
     const { pgcrypto } = await import('@electric-sql/pglite/contrib/pgcrypto');
-    const pg = new PGlite({ extensions: { pgcrypto } });
-    await pg.exec(SHIM_SUPABASE);
+    // GIOCO_LOCAL_DIR: ensaio numa base local guardada em disco (para ensaiar
+    // migrações por cima de dados já copiados). Sem ela, base em memória.
+    const dir = process.env.GIOCO_LOCAL_DIR;
+    const { existsSync } = await import('node:fs');
+    const nova = !dir || !existsSync(dir);
+    const pg = dir ? new PGlite(dir, { extensions: { pgcrypto } }) : new PGlite({ extensions: { pgcrypto } });
+    if (nova) await pg.exec(SHIM_SUPABASE);
     return {
       local: true,
       async query(sql, params) { return params ? pg.query(sql, params) : (await pg.exec(sql)).at(-1) ?? { rows: [] }; },
@@ -55,11 +60,12 @@ export function listarMigracoes() {
 
 // Aplica as migrações que faltam. Regista-as na mesma tabela que o Supabase
 // CLI usa (supabase_migrations.schema_migrations), para o CLI as reconhecer.
-export async function aplicarMigracoes(db, { log = console.log } = {}) {
+export async function aplicarMigracoes(db, { log = console.log, ate = process.env.GIOCO_MIGRACOES_ATE || null } = {}) {
   await db.exec(`create schema if not exists supabase_migrations;
     create table if not exists supabase_migrations.schema_migrations (version text primary key, statements text[], name text);`);
   const feitas = new Set((await db.query('select version from supabase_migrations.schema_migrations')).rows.map((r) => r.version));
   for (const m of listarMigracoes()) {
+    if (ate && m.versao > ate) continue; // ensaio: só até esta versão
     if (feitas.has(m.versao)) { log(`  já aplicada: ${m.ficheiro}`); continue; }
     await db.exec('begin');
     try {

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 gioco-ac-bridge — ponte entre o A/C Giatsu (módulo Midea, LAN) e o Firebase
-(ou o Supabase, com GIOCO_DESTINO=supabase — ver destino.py).
+(ou o Supabase, com GIOCO_TARGET=supabase — ver destino.py).
 
 Corre no PC do POS da loja (sb154) como tarefa agendada (SYSTEM). Não há
 segredos neste ficheiro: token/key/device id/IP do aparelho vêm de um JSON
@@ -28,7 +28,7 @@ Variáveis de ambiente (todas opcionais):
   AC_BRIDGE_LOG       caminho do log (default C:\\gioco\\ac\\ac_bridge.log)
   FIREBASE_AUTH       token para ?auth= no REST (quando as Rules fecharem)
   FIREBASE_URL        base do RTDB (default o do GIOCO)
-  GIOCO_DESTINO       firebase (default) | supabase — ver destino.py
+  GIOCO_TARGET       firebase (default) | supabase — ver destino.py
   GIOCO_SUPABASE_ENV  ficheiro com SUPABASE_URL/SUPABASE_SECRET_KEY
                       (default C:\\gioco\\ac\\supabase.env)
 """
@@ -131,7 +131,7 @@ def como_bool(v):
 
 # ---------------------------------------------------------------- destino
 
-# Firebase (omissão) ou Supabase, conforme GIOCO_DESTINO. Os pedidos REST
+# Firebase (omissão) ou Supabase, conforme GIOCO_TARGET. Os pedidos REST
 # correm todos no thread do loop asyncio, numa só requests.Session.
 DEST = destino.abrir("ac", LOJA, log, SUPABASE_ENV, "ponte_ac")
 

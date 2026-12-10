@@ -3,7 +3,7 @@
 Para a noite da mudança. As duas pontes do PC do POS (`gioco-ac-bridge` e
 `gioco-sonos-bridge`) passam a ler os comandos e a escrever o estado no
 Supabase em vez do Firebase. O código é o mesmo nos dois casos: quem decide é
-o interruptor `GIOCO_DESTINO` (`firebase`, que é o que vale sem nada, ou
+o interruptor `GIOCO_TARGET` (`firebase`, que é o que vale sem nada, ou
 `supabase`).
 
 **Fazer isto na mesma noite em que a `centro-de-controlo.html` passa a ler e a
@@ -11,10 +11,10 @@ escrever no Supabase.** Antes disso, uma ponte em Supabase não vê os comandos
 que a página ainda põe no Firebase, e a página não vê o estado que a ponte
 escreve no Supabase.
 
-O que muda no Supabase: `dispositivos_comandos` (os comandos, marcados
-`executado`/`falhou`), `dispositivos_estado` (as MESMAS linhas que a cópia do
+O que muda no Supabase: `device_commands` (os comandos, marcados
+`executado`/`falhou`), `device_states` (as MESMAS linhas que a cópia do
 Firebase criou — estado, favoritos, fila, unidades, config, diario/AAAA-MM-DD)
-e `estado_programas` (`ponte_ac` / `ponte_sonos`, de 5 em 5 min).
+e `job_status` (`ponte_ac` / `ponte_sonos`, de 5 em 5 min).
 
 ---
 
@@ -47,7 +47,7 @@ No portátil, FORA do repo (ex.: no Ambiente de Trabalho), criar
 `supabase.env` com três linhas:
 
 ```
-GIOCO_DESTINO=supabase
+GIOCO_TARGET=supabase
 SUPABASE_URL=<Project URL>
 SUPABASE_SECRET_KEY=<chave sb_secret_…>
 ```
@@ -62,8 +62,8 @@ ssh POS@100.97.211.74 "icacls C:\gioco\sonos\supabase.env /inheritance:r /grant:
 rm ~/Desktop/supabase.env
 ```
 
-A linha `GIOCO_DESTINO=supabase` do ficheiro É o interruptor. (Também se pode
-usar uma variável de ambiente `GIOCO_DESTINO`, que manda sobre o ficheiro, mas
+A linha `GIOCO_TARGET=supabase` do ficheiro É o interruptor. (Também se pode
+usar uma variável de ambiente `GIOCO_TARGET`, que manda sobre o ficheiro, mas
 o Agendador de Tarefas só vê variáveis de sistema novas depois de reiniciar o
 PC — por isso o ficheiro é o caminho recomendado.)
 
@@ -90,11 +90,11 @@ A linha de arranque tem de dizer `destino Supabase (…supabase.co)` e não pode
 haver `ERROR`. Depois, no Supabase (SQL editor):
 
 ```sql
-select programa, resultado, detalhe, ultima_execucao from estado_programas where programa like 'ponte_%';
-select dispositivo, parte, atualizado_em from dispositivos_estado order by atualizado_em desc limit 5;
+select job, result, detail, last_run_at from job_status where job like 'ponte_%';
+select device, part, updated_at from device_states order by updated_at desc limit 5;
 ```
 
-`ponte_ac`/`ponte_sonos` com `resultado = 'ok'` e `ultima_execucao` de agora, e
+`ponte_ac`/`ponte_sonos` com `result = 'ok'` e `last_run_at` de agora, e
 as linhas `estado` actualizadas há segundos. Por fim, mexer no volume e na
 temperatura na `centro-de-controlo.html` (já em Supabase) e ver o comando
 passar a `executado`.
@@ -105,7 +105,7 @@ Se o log disser `faltam SUPABASE_URL/SUPABASE_SECRET_KEY`, o ficheiro do passo
 
 ## 5. Voltar ao Firebase (se algo correr mal)
 
-No POS, mudar a primeira linha dos dois ficheiros para `GIOCO_DESTINO=firebase`
+No POS, mudar a primeira linha dos dois ficheiros para `GIOCO_TARGET=firebase`
 (ou simplesmente renomear os ficheiros) e reiniciar as tarefas:
 
 ```

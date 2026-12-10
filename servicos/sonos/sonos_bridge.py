@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 gioco-sonos-bridge — ponte entre as colunas Sonos da loja (LAN) e o Firebase
-(ou o Supabase, com GIOCO_DESTINO=supabase — ver destino.py).
+(ou o Supabase, com GIOCO_TARGET=supabase — ver destino.py).
 
 Corre no PC do POS da loja (sb154) como tarefa agendada (SYSTEM), no mesmo
 molde do ac_bridge.py. Não há segredos neste ficheiro nem ficheiro de chave:
@@ -52,7 +52,7 @@ Variáveis de ambiente (todas opcionais):
   SONOS_BRIDGE_LOG         caminho do log (default C:\\gioco\\sonos\\sonos_bridge.log)
   FIREBASE_AUTH            token para ?auth= no REST (quando as Rules fecharem)
   FIREBASE_URL             base do RTDB (default o do GIOCO)
-  GIOCO_DESTINO            firebase (default) | supabase — ver destino.py
+  GIOCO_TARGET            firebase (default) | supabase — ver destino.py
   GIOCO_SUPABASE_ENV       ficheiro com SUPABASE_URL/SUPABASE_SECRET_KEY
                            (default C:\\gioco\\sonos\\supabase.env)
 """
@@ -151,7 +151,7 @@ def como_bool(v):
 
 # ---------------------------------------------------------------- destino
 
-# Firebase (omissão) ou Supabase, conforme GIOCO_DESTINO. Os pedidos REST
+# Firebase (omissão) ou Supabase, conforme GIOCO_TARGET. Os pedidos REST
 # correm todos no thread do loop asyncio (nunca em to_thread), numa só
 # requests.Session, por isso não há acesso concorrente à sessão.
 DEST = destino.abrir("sonos", LOJA, log, SUPABASE_ENV, "ponte_sonos")

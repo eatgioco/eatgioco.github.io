@@ -148,10 +148,10 @@ capturar o teclado em exclusivo e o knob não serve.
 ## Firebase ou Supabase
 
 Os pedidos REST vivem em `servicos/comum/destino.py` (no POS, copiado para
-`C:\gioco\sonos\`, ao lado do script). `GIOCO_DESTINO=firebase` (omissão) mantém
-tudo como acima; `GIOCO_DESTINO=supabase` lê/escreve `dispositivos_comandos`,
-`dispositivos_estado` (uma linha por parte: estado, favoritos, fila, unidades,
-config, diario/AAAA-MM-DD) e `estado_programas` (`ponte_sonos`). Passos da
+`C:\gioco\sonos\`, ao lado do script). `GIOCO_TARGET=firebase` (omissão) mantém
+tudo como acima; `GIOCO_TARGET=supabase` lê/escreve `device_commands`,
+`device_states` (uma linha por parte: estado, favoritos, fila, unidades,
+config, diario/AAAA-MM-DD) e `job_status` (`ponte_sonos`). Passos da
 mudança em `servicos/INSTALAR-SUPABASE.md`.
 
 ## Pendente quando as Rules fecharem

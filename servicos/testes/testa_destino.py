@@ -56,7 +56,7 @@ class PostgrestFalso:
     """Só o que o destino usa: GET com eq./is.null, POST upsert, PATCH por id."""
 
     def __init__(self):
-        self.tabelas = {"dispositivos_estado": {}, "dispositivos_comandos": {}, "estado_programas": {}}
+        self.tabelas = {"device_states": {}, "device_commands": {}, "job_status": {}}
         self.pedidos = []
         self.headers = {}
 
@@ -79,7 +79,7 @@ class PostgrestFalso:
 
         if metodo == "GET":
             linhas = [l for l in t.values() if casa(l)]
-            linhas.sort(key=lambda l: str(l.get("pedido_em") or ""))
+            linhas.sort(key=lambda l: str(l.get("requested_at") or ""))
             cols = (params or {}).get("select")
             if cols:
                 linhas = [{c: l.get(c) for c in cols.split(",")} for l in linhas]
@@ -106,7 +106,7 @@ def supabase_falso():
 
 
 def linha_estado(s, rid):
-    return s.sessao.tabelas["dispositivos_estado"][(rid,)]
+    return s.sessao.tabelas["device_states"][(rid,)]
 
 
 class TestaIdDe(unittest.TestCase):
@@ -119,35 +119,35 @@ class TestaSupabase(unittest.TestCase):
     def test_estado_merge_sem_perder_chaves(self):
         s = supabase_falso()
         rid = destino.id_de("lojas/sb154", "sonos", "estado")
-        s.sessao.tabelas["dispositivos_estado"][(rid,)] = {
-            "id": rid, "dados": {"valor": {"volume": 20, "tocaDesde": "x", "erro": "antigo"}}}
+        s.sessao.tabelas["device_states"][(rid,)] = {
+            "id": rid, "data": {"value": {"volume": 20, "tocaDesde": "x", "erro": "antigo"}}}
         s.atualizar("estado", {"volume": 30, "erro": None, "faixa": {"titulo": "T", "album": None}})
         l = linha_estado(s, rid)
-        self.assertEqual(l["dados"], {"valor": {"volume": 30, "tocaDesde": "x", "faixa": {"titulo": "T"}}})
-        self.assertEqual(l["chave_origem"], "lojas/sb154/sonos/estado")
-        self.assertEqual(l["parte"], "estado")
-        self.assertEqual(l["empresa_id"], "a89e1739-d98d-55d6-83e1-2703f6d59299")
-        self.assertEqual(l["loja_id"], "02f7feec-b35c-5d9d-abbe-fcb4daba6465")
-        self.assertEqual(len(s.sessao.tabelas["dispositivos_estado"]), 1)
+        self.assertEqual(l["data"], {"value": {"volume": 30, "tocaDesde": "x", "faixa": {"titulo": "T"}}})
+        self.assertEqual(l["source_key"], "lojas/sb154/sonos/estado")
+        self.assertEqual(l["part"], "estado")
+        self.assertEqual(l["company_id"], "a89e1739-d98d-55d6-83e1-2703f6d59299")
+        self.assertEqual(l["store_id"], "02f7feec-b35c-5d9d-abbe-fcb4daba6465")
+        self.assertEqual(len(s.sessao.tabelas["device_states"]), 1)
         self.assertEqual(s.ler("estado")["volume"], 30)
 
     def test_put_e_null(self):
         s = supabase_falso()
         s.escrever("fila", [{"titulo": "a", "posicao": 1}])
         rid = destino.id_de("lojas/sb154", "sonos", "fila")
-        self.assertEqual(linha_estado(s, rid)["dados"], {"valor": [{"titulo": "a", "posicao": 1}]})
+        self.assertEqual(linha_estado(s, rid)["data"], {"value": [{"titulo": "a", "posicao": 1}]})
         s.escrever("fila", None)
         self.assertIsNone(s.ler("fila"))
-        self.assertEqual(len(s.sessao.tabelas["dispositivos_estado"]), 1)
+        self.assertEqual(len(s.sessao.tabelas["device_states"]), 1)
 
     def test_config_aninhado(self):
         s = supabase_falso()
         rid = destino.id_de("lojas/sb154", "sonos", "config")
-        s.sessao.tabelas["dispositivos_estado"][(rid,)] = {"id": rid, "dados": {"valor": {"outra": 1}}}
+        s.sessao.tabelas["device_states"][(rid,)] = {"id": rid, "data": {"value": {"outra": 1}}}
         self.assertIsNone(s.ler("config/predefinicoes"))
         s.escrever("config/predefinicoes", {"abertura": 25})
-        self.assertEqual(linha_estado(s, rid)["dados"], {"valor": {"outra": 1, "predefinicoes": {"abertura": 25}}})
-        self.assertEqual(linha_estado(s, rid)["parte"], "config")
+        self.assertEqual(linha_estado(s, rid)["data"], {"value": {"outra": 1, "predefinicoes": {"abertura": 25}}})
+        self.assertEqual(linha_estado(s, rid)["part"], "config")
         self.assertEqual(s.ler("config/predefinicoes"), {"abertura": 25})
 
     def test_diario_sem_embrulho(self):
@@ -157,30 +157,30 @@ class TestaSupabase(unittest.TestCase):
         rid = destino.id_de("lojas/sb154", "sonos", "diario", "2026-10-01")
         self.assertEqual(rid, "8587ee14-98b2-5687-b476-2b5fbedbb66b")
         l = linha_estado(s, rid)
-        self.assertEqual(l["dados"], {"minutosATocar": 5.0, "nrPausas": 2})
-        self.assertEqual(l["parte"], "diario/2026-10-01")
-        self.assertEqual(l["chave_origem"], "lojas/sb154/sonos/diario/2026-10-01")
+        self.assertEqual(l["data"], {"minutosATocar": 5.0, "nrPausas": 2})
+        self.assertEqual(l["part"], "diario/2026-10-01")
+        self.assertEqual(l["source_key"], "lojas/sb154/sonos/diario/2026-10-01")
 
     def test_comandos(self):
         s = supabase_falso()
-        t = s.sessao.tabelas["dispositivos_comandos"]
-        base = {"dispositivo": "sonos", "loja_id": s.loja_id, "anulado_em": None}
-        t[("a",)] = dict(base, id="a", tipo="volume", valor=30, pedido_em="2026-12-09T10:00:02+00:00", estado="pendente")
-        t[("b",)] = dict(base, id="b", tipo="play", valor=None, pedido_em="2026-12-09T10:00:01+00:00", estado="pendente")
-        t[("c",)] = dict(base, id="c", tipo="pause", pedido_em="2026-12-09T10:00:00+00:00", estado="executado")
-        t[("d",)] = dict(base, id="d", tipo="pause", pedido_em="2026-12-09T10:00:00+00:00", estado="pendente",
-                         anulado_em="2026-12-09T11:00:00+00:00")
-        t[("e",)] = dict(base, id="e", dispositivo="ac", tipo="ligar", pedido_em="2026-12-09T10:00:00+00:00",
-                         estado="pendente")
+        t = s.sessao.tabelas["device_commands"]
+        base = {"device": "sonos", "store_id": s.store_id, "voided_at": None}
+        t[("a",)] = dict(base, id="a", type="volume", value=30, requested_at="2026-12-09T10:00:02+00:00", status="pending")
+        t[("b",)] = dict(base, id="b", type="play", value=None, requested_at="2026-12-09T10:00:01+00:00", status="pending")
+        t[("c",)] = dict(base, id="c", type="pause", requested_at="2026-12-09T10:00:00+00:00", status="done")
+        t[("d",)] = dict(base, id="d", type="pause", requested_at="2026-12-09T10:00:00+00:00", status="pending",
+                         voided_at="2026-12-09T11:00:00+00:00")
+        t[("e",)] = dict(base, id="e", device="ac", type="ligar", requested_at="2026-12-09T10:00:00+00:00",
+                         status="pending")
         p = s.comandos_pendentes()
         self.assertEqual([i for i, _ in p], ["b", "a"])
         self.assertEqual(p[1][1], {"tipo": "volume", "valor": 30, "pedidoEm": "2026-12-09T10:00:02+00:00"})
         s.marcar_comando("a", "falhou", "expirado")
         s.marcar_comando("b", "executado")
-        self.assertEqual((t[("a",)]["estado"], t[("a",)]["erro"]), ("falhou", "expirado"))
-        self.assertEqual(t[("b",)]["estado"], "executado")
-        self.assertNotIn("erro", t[("b",)])
-        self.assertTrue(t[("b",)]["executado_em"])
+        self.assertEqual((t[("a",)]["status"], t[("a",)]["error"]), ("failed", "expirado"))
+        self.assertEqual(t[("b",)]["status"], "done")
+        self.assertNotIn("error", t[("b",)])
+        self.assertTrue(t[("b",)]["executed_at"])
         self.assertEqual(s.comandos_tratados, 2)
         patches = [x for x in s.sessao.pedidos if x[0] == "PATCH"]
         self.assertEqual(len(patches), 2)   # uma escrita por comando
@@ -193,9 +193,9 @@ class TestaSupabase(unittest.TestCase):
         s.reportar(False, "sem ligação")  # mudou: escreve já
         self.assertEqual(n, 1)
         self.assertEqual(len(s.sessao.pedidos), 2)
-        linha = s.sessao.tabelas["estado_programas"][(s.empresa_id, "ponte_sonos")]
-        self.assertEqual(linha["resultado"], "aviso")
-        self.assertIn("ultimo_ok", linha)   # ficou da escrita ok (merge)
+        linha = s.sessao.tabelas["job_status"][(s.company_id, "ponte_sonos")]
+        self.assertEqual(linha["result"], "warning")
+        self.assertIn("last_ok_at", linha)   # ficou da escrita ok (merge)
         s.ultimo_reporte -= destino.HEARTBEAT_PROGRAMA + 1
         s.reportar(False, "sem ligação")
         self.assertEqual(len(s.sessao.pedidos), 3)
@@ -268,7 +268,7 @@ class TestaFirebase(unittest.TestCase):
 
 class TestaInterruptor(unittest.TestCase):
     def setUp(self):
-        for k in ("GIOCO_DESTINO", "GIOCO_SUPABASE_ENV", "SUPABASE_URL", "SUPABASE_SECRET_KEY"):
+        for k in ("GIOCO_TARGET", "GIOCO_SUPABASE_ENV", "SUPABASE_URL", "SUPABASE_SECRET_KEY"):
             os.environ.pop(k, None)
 
     def test_omissao_firebase(self):
@@ -276,7 +276,7 @@ class TestaInterruptor(unittest.TestCase):
 
     def test_ficheiro(self):
         with tempfile.NamedTemporaryFile("w", suffix=".env", delete=False, encoding="utf-8") as f:
-            f.write("# comentário\nGIOCO_DESTINO=supabase\nSUPABASE_URL=https://x.supabase.co/\n"
+            f.write("# comentário\nGIOCO_TARGET=supabase\nSUPABASE_URL=https://x.supabase.co/\n"
                     "SUPABASE_SECRET_KEY='abc'\n")
         try:
             d = destino.abrir("ac", "sb154", LOG, f.name)
@@ -284,19 +284,19 @@ class TestaInterruptor(unittest.TestCase):
             self.assertEqual(d.rest, "https://x.supabase.co/rest/v1")
             self.assertEqual(d.sessao.headers["apikey"], "abc")
             self.assertEqual(d.programa, "ponte_ac")
-            os.environ["GIOCO_DESTINO"] = "firebase"     # a variável manda sobre o ficheiro
+            os.environ["GIOCO_TARGET"] = "firebase"     # a variável manda sobre o ficheiro
             self.assertIsInstance(destino.abrir("ac", "sb154", LOG, f.name), destino.Firebase)
         finally:
             os.unlink(f.name)
 
     def test_supabase_sem_chave_e_invalido(self):
-        os.environ["GIOCO_DESTINO"] = "supabase"
+        os.environ["GIOCO_TARGET"] = "supabase"
         with self.assertRaises(SystemExit):
             destino.abrir("ac", "sb154", LOG, "/nao/existe")
-        os.environ["GIOCO_DESTINO"] = "outro"
+        os.environ["GIOCO_TARGET"] = "outro"
         with self.assertRaises(SystemExit):
             destino.abrir("ac", "sb154", LOG, "/nao/existe")
-        os.environ.pop("GIOCO_DESTINO")
+        os.environ.pop("GIOCO_TARGET")
 
 
 if __name__ == "__main__":
