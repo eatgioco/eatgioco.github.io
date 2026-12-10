@@ -1983,6 +1983,11 @@ loja") podem aparecer. Mais alguma coisa é fuga do link privado.
 
 ## Mudança para o Supabase (em curso, ramo `supabase-migracao`)
 
+**Plano desde 10/12/2026 (decisão do Manel):** o OS antigo (eatgioco.github.io, Firebase, ramo `main`) está
+CONGELADO: nenhuma mudança, exceto se alguma coisa avariar. A equipa e os programas automáticos continuam lá.
+O OS novo é construído em backhouse-os.pages.dev, neste ramo, com os dados que já estão no Supabase. A cópia do
+Firebase só se repete quando o Manel pedir e na noite da troca.
+
 As regras do Firebase expiram a 01/01/2027. A pasta `supabase/` tem:
 - `migrations/` — o esquema (tabelas, RLS por empresa e papel, auditoria, vistas, Storage). Molde único:
   `gioco.preparar_tabela(tabela, area, com_loja)` dá a cada tabela as colunas comuns, RLS, rasto, auditoria e
