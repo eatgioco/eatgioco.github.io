@@ -1613,7 +1613,8 @@ na mesma conta Cloudflare do Worker do Jarvis. Antes a chave estava escrita no
   `api-version=2024-11-30`; tudo o resto dá 404. O `Operation-Location` do 202 é
   reescrito para o próprio Worker (o browser nunca vê o endpoint do Azure), e o
   `gioco-faturas.js` recusa um polling que não comece pelo `OCR_ENDPOINT`. Corpo ≤ 6 MB.
-- **CORS**: só `https://eatgioco.github.io` e `http://localhost`/`127.0.0.1` (qualquer
+- **CORS**: só `https://eatgioco.github.io`, o site na Cloudflare Pages e os ensaios dele
+  (nome do produto num único sítio: `config/product.mjs`) e `http://localhost`/`127.0.0.1` (qualquer
   porta). Sem Origin ou outra Origin → 403. Limite assumido: o Origin trava outros
   SITES, não um script que o falsifique — não é autenticação.
 - Mudar o modelo ou a versão da API obriga a mudar os DOIS: `gioco-faturas.js` e
