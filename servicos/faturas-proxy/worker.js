@@ -15,8 +15,8 @@
   O header Operation-Location que o Azure devolve no 202 é REESCRITO para apontar
   para este Worker — o browser nunca vê o endpoint do Azure.
 
-  CORS: só https://eatgioco.github.io, https://os.eatgioco.com, o projeto gioco-os da
-  Cloudflare Pages (*.gioco-os.pages.dev) e localhost/127.0.0.1 (qualquer porta, para
+  CORS: só https://eatgioco.github.io, o site na Cloudflare Pages e os
+  ensaios dele (o nome vem de config/product.mjs) e localhost/127.0.0.1 (qualquer porta, para
   testes). Pedido sem Origin ou com outra Origin → 403.
   LIMITE ASSUMIDO: o Origin é um header que o browser põe mas que um script fora do
   browser pode falsificar. O CORS impede outros SITES de usar o Worker; não é
@@ -26,6 +26,8 @@
   Deploy (a partir desta pasta):  npx wrangler deploy
   Trocar a chave:                 npx wrangler secret put AZURE_KEY
 */
+
+import { isSiteOrigin } from '../../config/product.mjs';
 
 const AZURE_ENDPOINT = 'https://gioco-faturas.cognitiveservices.azure.com';
 const MODELO = 'prebuilt-invoice';
@@ -39,9 +41,7 @@ const RE_RESULTADO = new RegExp('^/documentintelligence/documentModels/' + MODEL
 function origemPermitida(origin) {
   if (!origin) return false;
   if (origin === 'https://eatgioco.github.io') return true;
-  if (origin === 'https://os.eatgioco.com') return true;
-  // Projeto gioco-os da Cloudflare Pages: o endereço dele e os ensaios dos ramos (um só nível).
-  if (/^https:\/\/([a-z0-9-]+\.)?gioco-os\.pages\.dev$/.test(origin)) return true;
+  if (isSiteOrigin(origin)) return true;
   return /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/.test(origin);
 }
 
