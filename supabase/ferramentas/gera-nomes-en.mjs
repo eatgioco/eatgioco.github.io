@@ -165,7 +165,9 @@ begin
     execute format('alter policy %I on %I.%I rename to %I', p_old, r.schemaname, r.tablename, p_new);
   end loop;
 end $f$;`);
-for (const [a, b] of Object.entries(N.POLICIES)) L(`select pg_temp.rename_policy(${lit(a)}, ${lit(b)});`);
+// storage.objects belongs to supabase_storage_admin: Supabase lets postgres create, alter and drop
+// policies there but NOT rename them, so the two storage policies are recreated in step 7.
+for (const [a, b] of Object.entries(N.POLICIES)) if (!a.startsWith('gioco_')) L(`select pg_temp.rename_policy(${lit(a)}, ${lit(b)});`);
 L(`do $f$
 declare r record;
 begin
@@ -181,10 +183,15 @@ begin
   end loop;
 end $f$;`);
 L(`alter policy can_read on public.audit_log using (gioco.can(company_id, 'system', 'read'));`);
-L(`alter policy gioco_can_read on storage.objects using (gioco.bucket_area(bucket_id) is not null
+// Storage policies: created with the English name, then the Portuguese ones dropped (no rename, see above).
+L(`drop policy if exists gioco_can_read on storage.objects;`);
+L(`create policy gioco_can_read on storage.objects for select to authenticated using (gioco.bucket_area(bucket_id) is not null
   and gioco.can(gioco.company_from_path(name), gioco.bucket_area(bucket_id), 'read'));`);
-L(`alter policy gioco_can_insert on storage.objects with check (gioco.bucket_area(bucket_id) is not null
+L(`drop policy if exists gioco_ler on storage.objects;`);
+L(`drop policy if exists gioco_can_insert on storage.objects;`);
+L(`create policy gioco_can_insert on storage.objects for insert to authenticated with check (gioco.bucket_area(bucket_id) is not null
   and gioco.can(gioco.company_from_path(name), gioco.bucket_area(bucket_id), 'write'));`);
+L(`drop policy if exists gioco_inserir on storage.objects;`);
 for (const f of Object.keys(N.FUNCTIONS)) if (f.includes('(') && !f.endsWith('()')) L(`drop function if exists ${f};`);
 
 // 8. storage buckets in English (the old ones stay until the files have moved)

@@ -2053,8 +2053,6 @@ end $f$;
 select pg_temp.rename_policy('ler', 'can_read');
 select pg_temp.rename_policy('inserir', 'can_insert');
 select pg_temp.rename_policy('alterar', 'can_update');
-select pg_temp.rename_policy('gioco_ler', 'gioco_can_read');
-select pg_temp.rename_policy('gioco_inserir', 'gioco_can_insert');
 do $f$
 declare r record;
 begin
@@ -2070,10 +2068,14 @@ begin
   end loop;
 end $f$;
 alter policy can_read on public.audit_log using (gioco.can(company_id, 'system', 'read'));
-alter policy gioco_can_read on storage.objects using (gioco.bucket_area(bucket_id) is not null
+drop policy if exists gioco_can_read on storage.objects;
+create policy gioco_can_read on storage.objects for select to authenticated using (gioco.bucket_area(bucket_id) is not null
   and gioco.can(gioco.company_from_path(name), gioco.bucket_area(bucket_id), 'read'));
-alter policy gioco_can_insert on storage.objects with check (gioco.bucket_area(bucket_id) is not null
+drop policy if exists gioco_ler on storage.objects;
+drop policy if exists gioco_can_insert on storage.objects;
+create policy gioco_can_insert on storage.objects for insert to authenticated with check (gioco.bucket_area(bucket_id) is not null
   and gioco.can(gioco.company_from_path(name), gioco.bucket_area(bucket_id), 'write'));
+drop policy if exists gioco_inserir on storage.objects;
 drop function if exists gioco.permissao_padrao(text, text);
 drop function if exists gioco.meu_papel(uuid);
 drop function if exists gioco.pode(uuid, text, text);
