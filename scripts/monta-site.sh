@@ -22,6 +22,18 @@ cp Logo_Tomato_5x.png manifest.json robots.txt "$SAIDA/"
 cp -R icons "$SAIDA/"
 if [ -d img ]; then cp -R img "$SAIDA/"; fi
 
+# O site novo nunca grava no Firebase da equipa: cada página que o usa leva a trava logo a seguir
+# ao SDK. Se alguma ficar sem ela, a montagem falha e a versão anterior continua no ar.
+cp scripts/firebase-read-only.js "$SAIDA/"
+for f in "$SAIDA"/*.html; do
+  if grep -qE 'firebase-database|firebasedatabase\.app|firebaseio\.com' "$f"; then
+    sed -i.bak -E 's#^(.*firebase-database-compat\.js[^>]*></script>)#\1<script src="/firebase-read-only.js"></script>#' "$f" && mv "$f.bak" "${TMPDIR:-/tmp}/monta-site.bak"
+    if [ "$(grep -c 'firebase-database' "$f")" != 1 ] || [ "$(grep -c 'firebase-read-only\.js' "$f")" != 1 ]; then
+      echo "SEM TRAVA de gravação: $(basename "$f")" >&2; exit 1
+    fi
+  fi
+done
+
 # Sem um 404.html a Cloudflare respondia a qualquer endereço errado com a página inicial.
 cat > "$SAIDA/404.html" <<'HTML'
 <!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>GIOCO OS</title></head>
