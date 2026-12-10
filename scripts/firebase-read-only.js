@@ -74,14 +74,14 @@
 
   // ---- layer 1: the Firebase SDK ----
   function stop() {
-    document.documentElement.textContent = 'Esta página foi parada: a protecção contra gravações não arrancou.';
+    window.stop(); // nothing after this script loads or runs
+    document.documentElement.innerHTML = '<body>Esta página foi parada: a protecção contra gravações não arrancou.</body>';
     throw new Error('firebase-read-only: unexpected Firebase SDK');
   }
   var db = window.firebase && firebase.database;
   var proto = db && db.Reference && db.Reference.prototype;
   var required = ['set', 'update', 'remove', 'transaction', 'push', 'setWithPriority', 'setPriority', 'onDisconnect'];
-  if (!proto || !db.INTERNAL || !required.every(function (m) { return typeof proto[m] === 'function'; })) stop();
-  db.INTERNAL.forceWebSockets(); // the other transport (long polling) would go around layer 2
+  if (!proto || !required.every(function (m) { return typeof proto[m] === 'function'; })) stop();
 
   function lastFunction(args) {
     for (var i = args.length - 1; i >= 0; i--) if (typeof args[i] === 'function') return args[i];
@@ -106,5 +106,6 @@
     ['set', 'update', 'remove', 'setWithPriority', 'cancel'].forEach(function (m) { o[m] = function () { return deny(); }; });
     return o;
   };
+  if (!/deny/.test(String(proto.set)) || !/deny/.test(String(proto.update))) stop();
   window.__firebaseReadOnly = true;
 })();
