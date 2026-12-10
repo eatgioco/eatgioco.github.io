@@ -28,6 +28,9 @@ cat > "$SAIDA/404.html" <<'HTML'
 <body style="font-family:Inter,system-ui,sans-serif;background:#FFEDDA;color:#141414;padding:40px"><h1>Página não encontrada</h1><p><a href="/index.html" style="color:#D91124">Ir para o GIOCO OS</a></p></body></html>
 HTML
 
+# Que ramo e versão estão no ar (a Cloudflare preenche estas variáveis na montagem).
+printf '{"branch":"%s","commit":"%s"}\n' "${CF_PAGES_BRANCH:-}" "${CF_PAGES_COMMIT_SHA:-}" > "$SAIDA/version.json"
+
 # Todos os ficheiros nossos que as páginas carregam têm de estar lá.
 faltam=0
 for f in "$SAIDA"/*.html; do
