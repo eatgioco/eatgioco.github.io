@@ -910,10 +910,11 @@ social                — Instagram + calendário de publicações (social.html,
 vendas / vendasDiario — vendas importadas do SAF-T. Só TRÊS escrevem aqui, todos pela
                          mesma lógica (gioco-saft.js): a vendas.html; desde Nov/2026 o
                          Worker do Jarvis (ficheiro enviado no Telegram; só os nós do dia e
-                         do mês, nunca o catálogo); e desde 16/11/2026 o SAF-T automático
-                         (Google Apps Script, minuto a minuto; dia, mês e, para produtos
-                         novos, vendas/catalogo/{produto} com a categoria sugerida — ver
-                         "Importação do SAF-T"). Todas as outras páginas são leitura pura.
+                         do mês, nunca o catálogo); e o SAF-T automático (Google Apps
+                         Script; dia, mês e, para produtos novos, vendas/catalogo/{produto}
+                         com a categoria sugerida — ver "Importação do SAF-T"), que está
+                         PARADO desde 17/11/2026 por ordem do Manel. Todas as outras
+                         páginas são leitura pura.
                          vendasDiario/{AAAA-MM}/{AAAA-MM-DD} = payload de UM dia
                          (resumo, produtos, porDia, porHora, porDiaSemana, porTipo,
                          porPagamento, porCategoria, porSubcategoria, attach, pares);
@@ -1694,7 +1695,13 @@ mesma idempotência, mesmo mês recomposto. Por isso há UMA implementação, nu
   e manda importar na página; não grava sem o botão "Gravar" (o pedido expira em 15 min); não
   oferece "Gravar" se a verificação falhar ou se o mês encolhesse. Nenhum modelo (Haiku/Claude)
   toca nestes números.
-- **TERCEIRO consumidor desde 16/11/2026: o SAF-T automático** (Google Apps Script, projeto
+- **PARADO desde 17/11/2026, por ordem do Manel: o SAF-T automático** (o terceiro consumidor,
+  ligado a 16/11/2026). Não corre e não se volta a ligar sem instrução explícita do Manel. A versão
+  Supabase (`secretaria/appsscript/gioco-saft-supabase.gs`, gerada do `src/saft-supabase.mjs` do
+  Jarvis, atrás da propriedade `GIOCO_TARGET`; teste `testes/saft-supabase-gs.mjs`, ramo
+  `supabase-migracao` da pasta `secretaria`) fica preparada e DESLIGADA. O que se segue descreve
+  como funcionava quando estava ligado.
+- **SAF-T automático — como funcionava** (Google Apps Script, projeto
   "GIOCO SAF-T" da conta `manel.reymao@eatgioco.com`; fonte em `secretaria/appsscript/
   gioco-saft-auto.gs`). De minuto a minuto, das 11:00 às 23:30 e às 23:45 (Lisboa), exporta o
   SAF-T do dia do backoffice ZSBMS (utilizador próprio, só "SAFT-PT → Exportação") e, se os
