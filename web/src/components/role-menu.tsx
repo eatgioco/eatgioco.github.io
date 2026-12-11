@@ -1,4 +1,4 @@
-import { MoreHorizontal } from "lucide-react"
+import { EllipsisVertical } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router"
 
@@ -130,7 +130,7 @@ export function RoleMenu({
             size="icon-sm"
             aria-label={`${t("people.actions")}: ${role.name}`}
           >
-            <MoreHorizontal />
+            <EllipsisVertical />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">

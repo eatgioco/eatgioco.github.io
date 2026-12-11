@@ -1,4 +1,4 @@
-import { MoreHorizontal, Plus } from "lucide-react"
+import { EllipsisVertical, Plus } from "lucide-react"
 import { useState } from "react"
 import { Link, Navigate, useSearchParams } from "react-router"
 
@@ -242,7 +242,7 @@ function Employees({ role, data, reload }: Props) {
                   size="icon-sm"
                   aria-label={`${t("people.actions")}: ${m.name}`}
                 >
-                  <MoreHorizontal />
+                  <EllipsisVertical />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
