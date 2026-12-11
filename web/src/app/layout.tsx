@@ -2,7 +2,6 @@ import {
   ChevronsUpDown,
   CircleUser,
   ContactRound,
-  KeyRound,
   LogOut,
   ShieldCheck,
   Users,
@@ -57,15 +56,6 @@ export function SignedIn() {
   return <Shell />
 }
 
-/** Pages of the administrator. The database refuses everyone else anyway. */
-export function AdminOnly() {
-  return useAccess().is_admin ? (
-    <Outlet />
-  ) : (
-    <Navigate to={"/" + routes.contacts} replace />
-  )
-}
-
 /** Pages for whoever may see an area. */
 export function AreaOnly({ area }: { area: string }) {
   return useAccess().areas[area] ? (
@@ -77,6 +67,8 @@ export function AreaOnly({ area }: { area: string }) {
 
 type Entry = {
   to: string
+  /** Another address where it shows as open. */
+  also?: string
   label: TextKey
   icon: LucideIcon
   show?: (a: Access) => boolean
@@ -96,21 +88,17 @@ const MENU: Group[] = [
     label: "nav.admin",
     entries: [
       {
-        to: "/" + routes.accounts,
-        label: "nav.accounts",
+        to: "/" + routes.people,
+        also: "/" + routes.person,
+        label: "nav.people",
         icon: Users,
-        show: (a) => a.is_admin,
-      },
-      {
-        to: "/" + routes.roles,
-        label: "nav.roles",
-        icon: ShieldCheck,
         show: managesPeople,
       },
       {
-        to: "/" + routes.access,
-        label: "nav.access",
-        icon: KeyRound,
+        to: "/" + routes.roles,
+        also: "/" + routes.role,
+        label: "nav.roles",
+        icon: ShieldCheck,
         show: managesPeople,
       },
     ],
@@ -165,7 +153,10 @@ function SideMenu() {
               <SidebarMenu>
                 {g.entries.map((e) => (
                   <SidebarMenuItem key={e.to}>
-                    <SidebarMenuButton asChild isActive={pathname === e.to}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={[e.to, e.also].includes(pathname)}
+                    >
                       <Link to={e.to} onClick={() => setOpenMobile(false)}>
                         <e.icon />
                         <span>{t(e.label)}</span>

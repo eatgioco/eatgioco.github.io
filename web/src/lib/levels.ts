@@ -49,30 +49,18 @@ const rank = (l: Level | undefined) =>
 export const within = (l: Level | undefined, mine: Level | undefined) =>
   rank(l) <= rank(mine)
 
-/** The level after ticking or clearing a box. Edit always includes view. */
-export const tick = (box: "read" | "write", on: boolean): Level =>
-  on ? box : box === "write" ? "read" : ""
+export const withinAll = (levels: Levels, mine: Levels) =>
+  Object.entries(levels).every(([a, l]) => within(l, mine[a]))
 
-/** What a person can do in an area: their exception, or else their role. */
-export function levelOf(m: Member, roles: Role[], area: string): Level {
-  if (m.is_admin) return "write"
-  const role = roles.find((r) => r.id === m.role_id)
-  return m.exceptions[area] ?? role?.levels[area] ?? ""
-}
+export const LEVELS: Level[] = ["", "read", "write"]
+export const levelName = (l: Level): TextKey =>
+  l === "write" ? "level.edit" : l === "read" ? "level.view" : "level.none"
 
-/** The exceptions of a person with one area changed; the same as the role is not one. */
-export function withLevel(
-  m: Member,
-  roles: Role[],
-  area: string,
-  level: Level | undefined
-): Levels {
-  const next = { ...m.exceptions }
-  const role = roles.find((r) => r.id === m.role_id)?.levels[area] ?? ""
-  if (level === undefined || level === role) delete next[area]
-  else next[area] = level
-  return next
-}
+/** Why someone is not active yet, or no longer is. */
+export const INACTIVE = ["notInvited", "invited", "deactivated"] as const
+export type Status = "active" | (typeof INACTIVE)[number]
+export const statusOf = (m: Member): Status =>
+  m.active ? "active" : "deactivated"
 
 const REFUSALS: Record<string, TextKey> = {
   forbidden: "error.forbidden",

@@ -453,6 +453,7 @@ await q('reset role');
     verifica((await q(`select gioco.member_level($1, 'cash') as n`, [mAlvo])).rows[0].n === '', '[acessos] mudar a função muda para todos os que a têm');
   });
   await como('alvo', async () => verifica((await tenta('select id from cash_transactions')).linhas.length === 0, '[lojas] sem loja atribuída não vê nenhuma'));
+  await como('staffA', async () => verifica((await tenta('select id from cash_transactions where id = $1', [caixa2])).linhas.length === 1, '[lojas] quem tem todas as lojas vê logo uma loja criada depois'));
   await como('adminA', async () => verifica((await tenta('select id from cash_transactions where id = $1', [caixa2])).linhas.length === 1, '[lojas] o administrador vê todas'));
   // quem gere pessoas sem ser administrador: só dá o que tem
   await como('chefe', async () => {

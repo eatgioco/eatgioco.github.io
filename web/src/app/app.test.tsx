@@ -50,33 +50,6 @@ let myLanguage: string | null = null
 const sessions = (s: Storage) =>
   Object.keys(s).filter((k) => k.startsWith("sb-")).length
 let calls: { method: string; url: string; body: string }[] = []
-const account = (o: object) => ({
-  person_id: "p0",
-  member_id: "m0",
-  name: "x",
-  job_title: null,
-  is_admin: false,
-  role_name: "Staff",
-  by_email: false,
-  email: null,
-  active: true,
-  is_me: false,
-  has_pin: true,
-  last_sign_in_at: null,
-  ...o,
-})
-const accounts = [
-  account({ name: "Ana", is_admin: true, is_me: true, person_id: "p9" }),
-  account({ name: "Bishnu", person_id: "p1", member_id: "m1" }),
-  account({ name: "Rui", person_id: "p2", member_id: "m2", active: false }),
-  account({
-    name: "Zé",
-    person_id: "p3",
-    member_id: null,
-    role_name: null,
-    active: null,
-  }),
-]
 const overview = {
   areas: ["sales", "cash", "banking", "people"],
   pin_limits: { sales: "write", cash: "write", banking: "", people: "" },
@@ -120,6 +93,19 @@ const overview = {
       all_stores: false,
       stores: ["s1"],
       exceptions: { sales: "" },
+    },
+    {
+      id: "m2",
+      name: "Rui",
+      role_id: "r2",
+      is_admin: false,
+      can_grant_admin: false,
+      active: false,
+      is_me: false,
+      only_pin: false,
+      all_stores: true,
+      stores: [],
+      exceptions: {},
     },
   ],
 }
@@ -196,15 +182,8 @@ beforeEach(() => {
         companyLanguage = JSON.parse(body).language
         return json(200, [{ id: "c1" }])
       }
-      if (url.includes("/rpc/admin_accounts")) return json(200, accounts)
-      if (url.includes("/rpc/create_staff_account"))
-        return body.includes("Repetida")
-          ? json(400, { message: "name_taken", code: "P0001" })
-          : json(200, "m9")
       if (url.includes("/rpc/access_overview")) return json(200, overview)
-      if (/rpc\/(save_access|save_role|archive_role)/.test(url))
-        return json(204, null)
-      if (/rpc\/set_(store_pin|account_active)/.test(url))
+      if (/rpc\/(save_access|save_role|archive_role|set_admin)/.test(url))
         return json(204, null)
       if (url.includes("/rest/v1/suppliers"))
         return json(200, [
@@ -309,7 +288,7 @@ test("staff entra por PIN, só lê, e a sessão acaba ao fechar o browser", asyn
     await screen.findByText("112", { selector: '[data-slot="card-title"]' })
   ).toBeTruthy()
   expect(screen.queryByRole("button", { name: "Editar" })).toBeNull()
-  expect(screen.queryByRole("link", { name: "Contas" })).toBeNull()
+  expect(screen.queryByRole("link", { name: "Pessoas" })).toBeNull()
 })
 
 test.each([
@@ -354,118 +333,10 @@ test("gerente cria um serviço; sem nome não grava", async () => {
   })
 })
 
-async function openAccounts() {
-  role = "admin"
-  await signInByEmail()
-  await userEvent.click(await screen.findByRole("link", { name: "Contas" }))
-  await screen.findByText("Bishnu")
-}
 const sent = (rpc: string) =>
   calls
     .filter((c) => c.url.includes("/rpc/" + rpc))
     .map((c) => JSON.parse(c.body))
-const row = (name: string) =>
-  within(
-    screen
-      .getAllByText(name)
-      .map((e) => e.closest("tr"))
-      .find(Boolean) as HTMLElement
-  )
-
-test.each(["manager", "staff"])(
-  "%s não abre as contas, nem com o endereço",
-  async (r) => {
-    role = r
-    await signInByEmail()
-    await screen.findByText("Makro")
-    cleanup()
-    history.replaceState(null, "", "/app/accounts")
-    render(<App />)
-    await screen.findByText("Makro")
-    expect(location.pathname).toBe("/app/contacts")
-    expect(calls.some((c) => c.url.includes("admin_accounts"))).toBe(false)
-  }
-)
-
-test("contas: estados, e a minha conta não se desativa", async () => {
-  await openAccounts()
-  row("Bishnu").getByText("Ativa")
-  row("Rui").getByText("Desativada")
-  row("Zé").getByText("Sem conta")
-  expect(row("Ana").queryByRole("button")).toBeNull()
-  await userEvent.type(screen.getByRole("searchbox"), "ze")
-  expect(screen.queryByText("Bishnu")).toBeNull()
-})
-
-test("contas: PIN fraco não segue, PIN bom segue", async () => {
-  await openAccounts()
-  await userEvent.click(row("Bishnu").getByRole("button"))
-  await userEvent.click(
-    await screen.findByRole("menuitem", { name: "Novo PIN" })
-  )
-  const pin = await screen.findByLabelText("PIN (6 números)")
-  const again = screen.getByLabelText("Repete o PIN")
-  await userEvent.type(pin, "123456")
-  await userEvent.type(again, "123456")
-  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
-  await screen.findByText(/não pode ser 000000/)
-  expect(sent("set_store_pin")).toEqual([])
-  await userEvent.clear(pin)
-  await userEvent.clear(again)
-  await userEvent.type(pin, "482915")
-  await userEvent.type(again, "482915")
-  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
-  await screen.findByText("PIN novo de Bishnu guardado.")
-  expect(sent("set_store_pin")).toEqual([{ p_person: "p1", p_pin: "482915" }])
-})
-
-test("contas: desativar pede confirmação; ativar não", async () => {
-  await openAccounts()
-  await userEvent.click(row("Bishnu").getByRole("button"))
-  await userEvent.click(
-    await screen.findByRole("menuitem", { name: "Desativar" })
-  )
-  const dialog = within(await screen.findByRole("dialog"))
-  expect(sent("set_account_active")).toEqual([])
-  await userEvent.click(dialog.getByRole("button", { name: "Desativar" }))
-  await screen.findByText("Conta de Bishnu desativada.")
-  await userEvent.click(row("Rui").getByRole("button"))
-  await userEvent.click(await screen.findByRole("menuitem", { name: "Ativar" }))
-  await screen.findByText("Conta de Rui ativada.")
-  expect(sent("set_account_active")).toEqual([
-    { p_member: "m1", p_active: false },
-    { p_member: "m2", p_active: true },
-  ])
-})
-
-test("contas: criar uma pessoa nova e dar conta a quem já é da equipa", async () => {
-  await openAccounts()
-  await userEvent.click(screen.getByRole("button", { name: "Nova conta" }))
-  await userEvent.type(await screen.findByLabelText("Nome"), "Repetida")
-  await userEvent.type(screen.getByLabelText("PIN (6 números)"), "482915")
-  await userEvent.type(screen.getByLabelText("Repete o PIN"), "482915")
-  await userEvent.click(screen.getByRole("button", { name: "Criar conta" }))
-  await screen.findByText(/Já há alguém com este nome/)
-  await userEvent.clear(screen.getByLabelText("Nome"))
-  await userEvent.type(screen.getByLabelText("Nome"), "Eva")
-  await userEvent.click(screen.getByRole("button", { name: "Criar conta" }))
-  await screen.findByText("Conta de Eva criada.")
-  await userEvent.click(row("Zé").getByRole("button", { name: "Criar conta" }))
-  expect(screen.queryByLabelText("Nome")).toBeNull()
-  await userEvent.type(
-    await screen.findByLabelText("PIN (6 números)"),
-    "593826"
-  )
-  await userEvent.type(screen.getByLabelText("Repete o PIN"), "593826")
-  await userEvent.click(screen.getByRole("button", { name: "Criar conta" }))
-  await screen.findByText("Conta de Zé criada.")
-  expect(sent("create_staff_account").at(-1)).toMatchObject({
-    p_company: "c1",
-    p_person: "p3",
-    p_pin: "593826",
-  })
-})
-
 test("sem escolha nenhuma, tudo nasce em inglês", async () => {
   setLanguage(null)
   companyLanguage = "en"
@@ -480,8 +351,8 @@ test("sem escolha nenhuma, tudo nasce em inglês", async () => {
   await userEvent.type(screen.getByLabelText("Password"), "segredo-longo")
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }))
   await screen.findByRole("heading", { name: "Contacts" })
-  await userEvent.click(screen.getByRole("link", { name: "Accounts" }))
-  await screen.findByText("Deactivated")
+  await userEvent.click(screen.getByRole("link", { name: "People" }))
+  await screen.findByText(/Inactive · Deactivated/)
 })
 
 test("a língua da pessoa ganha à da empresa; escolher grava", async () => {
@@ -538,94 +409,164 @@ async function openPage(link: string, heading: string) {
   await userEvent.click(await screen.findByRole("link", { name: link }))
   await screen.findByRole("heading", { name: heading })
 }
-const boxOf = (name: string) =>
-  screen.getByRole("checkbox", { name }) as HTMLButtonElement
+const names = () =>
+  screen
+    .getAllByRole("row")
+    .slice(1)
+    .map((r) => r.querySelector("td")!.textContent)
+const pick = async (label: string, option: string | RegExp) => {
+  await userEvent.click(screen.getByRole("combobox", { name: label }))
+  await userEvent.click(await screen.findByRole("option", { name: option }))
+}
+const save = () =>
+  userEvent.click(screen.getByRole("button", { name: "Guardar" }))
 
-test("acessos: grelha, exceções, PIN e a minha linha fechada", async () => {
-  await openPage("Acessos", "Acessos")
-  await screen.findByRole("checkbox", { name: "Bishnu · Caixa · Ver" })
-  expect(boxOf("Bishnu · Caixa · Ver").dataset.state).toBe("checked")
-  expect(boxOf("Bishnu · Vendas · Ver").dataset.state).toBe("unchecked") // exception
-  expect(boxOf("Bishnu · Vendas · Editar").disabled).toBe(true) // I only view sales
-  expect(boxOf("Bishnu · Banco · Ver").disabled).toBe(true) // only PIN
-  expect(boxOf("Ana · Caixa · Editar").disabled).toBe(true) // mine
-  await userEvent.click(boxOf("Bishnu · Caixa · Editar"))
-  await waitFor(() => expect(sent("save_access")).toHaveLength(1))
-  expect(sent("save_access")[0]).toEqual({
-    p_member: "m1",
-    p_role: "r1",
-    p_exceptions: { sales: "", cash: "write" },
-    p_all_stores: false,
-    p_stores: ["s1"],
-  })
-  await userEvent.click(
-    await screen.findByRole("button", {
-      name: "Repor o da função: Bishnu, Vendas",
-    })
+test("pessoas: só nome, função, lojas e estado; pesquisa e filtros", async () => {
+  await openPage("Pessoas", "Pessoas")
+  await screen.findByText("Bishnu")
+  expect(screen.getAllByRole("columnheader").map((e) => e.textContent)).toEqual(
+    ["Nome", "Função", "Lojas", "Estado"]
   )
-  await waitFor(() => expect(sent("save_access")).toHaveLength(2))
-  expect(sent("save_access")[1].p_exceptions).toEqual({})
+  expect(names()).toEqual(["Ana", "Bishnu", "Rui"])
+  await userEvent.type(screen.getByRole("searchbox"), "bís")
+  expect(names()).toEqual(["Bishnu"])
+  await userEvent.clear(screen.getByRole("searchbox"))
+  await pick("Função", "Administrador")
+  expect(names()).toEqual(["Ana"])
+  await pick("Função", "Qualquer função")
+  await pick("Lojas", "Loja Dois") // whoever has every store counts
+  expect(names()).toEqual(["Ana", "Rui"])
+  await pick("Estado", "Inativa")
+  expect(names()).toEqual(["Rui"])
+  await pick("Estado", /Convidada/)
+  screen.getByText("Ninguém para mostrar.")
 })
 
-test("acessos: mudar a função e as lojas", async () => {
-  await openPage("Acessos", "Acessos")
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Editar os acessos de Bishnu" })
-  )
-  expect(screen.queryByRole("checkbox", { name: /Administrador/ })).toBeNull() // only PIN
-  await userEvent.click(screen.getByRole("combobox", { name: "Função" }))
-  await userEvent.click(await screen.findByRole("option", { name: "Livre" }))
+test("pessoa: função, lojas e exceções", async () => {
+  await openPage("Pessoas", "Pessoas")
+  await userEvent.click(await screen.findByRole("link", { name: "Bishnu" }))
+  await screen.findByRole("heading", { name: "Bishnu" })
+  expect(location.pathname + location.search).toBe("/app/person?id=m1")
+  screen.getByText("Função: Ver") // the exception in sales: role View, person None
+  expect(screen.queryByRole("button", { name: "Ações" })).toBeNull() // only PIN
+  // only the areas a PIN reaches, and only levels I have
+  await userEvent.click(screen.getByRole("button", { name: "Nova exceção" }))
+  expect(
+    (await screen.findAllByRole("menuitem")).map((e) => e.textContent)
+  ).toEqual(["Caixa"])
+  await userEvent.click(screen.getByRole("menuitem", { name: "Caixa" }))
+  await save()
+  await screen.findByText("Escolhe o nível da exceção nova.")
+  await pick("Caixa", "Editar")
+  await userEvent.click(screen.getByRole("button", { name: "Repor: Vendas" }))
   await userEvent.click(screen.getByRole("checkbox", { name: "Loja Dois" }))
-  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
+  await save()
+  await screen.findByRole("heading", { name: "Pessoas" })
+  expect(sent("save_access")).toEqual([
+    {
+      p_member: "m1",
+      p_role: "r1",
+      p_exceptions: { cash: "write" },
+      p_all_stores: false,
+      p_stores: ["s1", "s2"],
+    },
+  ])
+})
+
+test("pessoa: mudar de função mantém só as exceções que ainda o são", async () => {
+  await openPage("Pessoas", "Pessoas")
+  await userEvent.click(await screen.findByRole("link", { name: "Bishnu" }))
+  await screen.findByRole("heading", { name: "Bishnu" })
+  await pick("Função", "Livre") // no sales in that role: the exception vanishes
+  expect(screen.queryByRole("button", { name: /^Repor/ })).toBeNull()
+  await userEvent.click(
+    screen.getByRole("checkbox", { name: "Todas as lojas" })
+  )
+  expect(screen.queryByRole("checkbox", { name: "Loja Um" })).toBeNull()
+  await save()
   await waitFor(() => expect(sent("save_access")).toHaveLength(1))
   expect(sent("save_access")[0]).toMatchObject({
     p_role: "r2",
-    p_stores: ["s1", "s2"],
-    p_exceptions: { sales: "" },
+    p_exceptions: {},
+    p_all_stores: true,
+    p_stores: [],
   })
 })
 
-test("funções: criar, duplicar; editar marca também ver", async () => {
+test("pessoa: o administrador tem só acesso total; dar o estatuto confirma-se", async () => {
+  await openPage("Pessoas", "Pessoas")
+  await userEvent.click(await screen.findByRole("link", { name: "Ana" }))
+  await screen.findByText("Acesso total")
+  expect(screen.queryByRole("combobox")).toBeNull()
+  expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull()
+  await userEvent.click(screen.getAllByRole("link", { name: "Pessoas" })[0])
+  await userEvent.click(await screen.findByRole("link", { name: "Rui" }))
+  await userEvent.click(await screen.findByRole("button", { name: "Ações" }))
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Tornar administrador" })
+  )
+  expect(sent("set_admin")).toEqual([])
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Confirmar" })
+  )
+  await waitFor(() =>
+    expect(sent("set_admin")).toEqual([
+      { p_member: "m2", p_admin: true, p_can_grant: false },
+    ])
+  )
+})
+
+test("funções: abrir, duplicar e gravar; só os níveis que tenho", async () => {
   await openPage("Funções", "Funções")
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Ações para Sala" })
+  await userEvent.click(await screen.findByRole("link", { name: "Sala" }))
+  const archive = await screen.findByRole("button", { name: "Arquivar" })
+  expect((archive as HTMLButtonElement).disabled).toBe(true) // people have it
+  await userEvent.click(screen.getByRole("link", { name: "Duplicar" }))
+  await screen.findByRole("heading", { name: "Nova função" })
+  expect((screen.getByLabelText("Função") as HTMLInputElement).value).toBe(
+    "Cópia de Sala"
   )
-  await userEvent.click(
-    await screen.findByRole("menuitem", { name: "Duplicar" })
-  )
-  expect(
-    ((await screen.findByLabelText("Função")) as HTMLInputElement).value
-  ).toBe("Cópia de Sala")
-  await userEvent.click(screen.getByRole("checkbox", { name: "Vendas · Ver" }))
-  await userEvent.click(
-    screen.getByRole("checkbox", { name: "Criar e gerir pessoas · Editar" })
-  )
-  expect(
-    screen.getByRole("checkbox", { name: "Criar e gerir pessoas · Ver" })
-      .dataset.state
-  ).toBe("checked")
-  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
-  await screen.findByText("Função Cópia de Sala guardada.")
+  const area = (name: string) =>
+    within(screen.getByRole("radiogroup", { name }))
+  expect(area("Vendas").getAllByRole("radio")).toHaveLength(2) // I only view sales
+  expect(screen.queryByRole("radiogroup", { name: "Banco" })).toBeNull()
+  await userEvent.click(area("Vendas").getByRole("radio", { name: "Nada" }))
+  await userEvent.click(area("Caixa").getByRole("radio", { name: "Editar" }))
+  await save()
+  await screen.findByRole("heading", { name: "Funções" })
   expect(sent("save_role")).toEqual([
     {
       p_company: "c1",
       p_role: null,
       p_name: "Cópia de Sala",
-      p_levels: { cash: "read", sales: "", people: "write" },
+      p_levels: { cash: "write", sales: "" },
     },
   ])
 })
 
-test("quem não gere pessoas não abre as funções nem os acessos", async () => {
-  await signInByEmail()
-  await screen.findByText("Makro")
-  expect(screen.queryByRole("link", { name: "Acessos" })).toBeNull()
-  cleanup()
-  history.replaceState(null, "", "/app/access")
-  render(<App />)
-  await screen.findByText("Makro")
-  expect(location.pathname).toBe("/app/contacts")
+test("funções: arquivar a que ninguém tem", async () => {
+  await openPage("Funções", "Funções")
+  await userEvent.click(await screen.findByRole("link", { name: "Livre" }))
+  await userEvent.click(await screen.findByRole("button", { name: "Arquivar" }))
+  const dialog = within(await screen.findByRole("dialog"))
+  await userEvent.click(dialog.getByRole("button", { name: "Arquivar" }))
+  await waitFor(() => expect(sent("archive_role")).toEqual([{ p_role: "r2" }]))
 })
+
+test.each(["people", "person", "roles", "role", "access"])(
+  "quem não gere pessoas não abre /%s",
+  async (address) => {
+    await signInByEmail()
+    await screen.findByText("Makro")
+    expect(screen.queryByRole("link", { name: "Pessoas" })).toBeNull()
+    cleanup()
+    history.replaceState(null, "", "/app/" + address)
+    render(<App />)
+    await screen.findByText("Makro")
+    expect(location.pathname).toBe("/app/contacts")
+    expect(calls.some((c) => c.url.includes("access_overview"))).toBe(false)
+  }
+)
 
 test("link do email só se gasta quando a pessoa carrega no botão", async () => {
   history.replaceState(
