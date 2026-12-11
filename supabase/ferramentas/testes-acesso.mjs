@@ -350,12 +350,43 @@ try {
   await como('pin', async () => {
     const a = (await tenta('select my_access() as a')).linhas[0].a;
     verifica(a.length === 1 && a[0].role === 'staff' && a[0].areas.banking === '' && a[0].areas.cash === 'write', '[pin] quem entra com PIN fica com o papel staff');
-    verifica(!(await tenta(`select access_list('${E.A}')`)).ok, '[pin] staff não vê a lista de acessos');
     verifica(!(await tenta(`select set_store_pin('${pessoaPin}', '593826')`)).ok, '[pin] staff não muda PINs');
   });
-  await como('donoA', async () => {
-    verifica((await tenta(`select access_list('${E.A}') as l`)).linhas[0]?.l.some((x) => x.has_pin), '[pin] o dono vê a lista de acessos');
-    verifica(!(await tenta(`select access_list('${E.B}')`)).ok, '[pin] …mas não a de outra empresa');
+  // ============================================================ página de administrador: contas
+  for (const papel of ['anon', 'donoA', 'staffA', 'pin', 'adminB', 'semEmpresa']) await como(papel, async () => {
+    verifica(!(await tenta(`select admin_accounts('${E.A}')`)).ok, `[contas] ${papel} não vê as contas da A`);
+    verifica(!(await tenta(`select create_staff_account('${E.A}', null, 'Intruso', null, '593826')`)).ok, `[contas] ${papel} não cria contas na A`);
+    verifica(!(await tenta(`select set_store_pin('${pessoaPin}', '593826')`)).ok, `[contas] ${papel} não define PINs na A`);
+    verifica(!(await tenta(`select set_account_active((select id from members where person_id = '${pessoaPin}'), false)`)).ok, `[contas] ${papel} não desativa contas da A`);
+  });
+  const idDe = async (u) => (await q('select id from members where user_id = $1', [U[u]])).rows[0].id;
+  const [mPin, mAdmin] = [await idDe('pin'), await idDe('adminA')];
+  for (const papel of ['donoA', 'adminB']) await como(papel, async () => verifica(!(await tenta(`select set_account_active('${mPin}', false)`)).ok, `[contas] ${papel} não desativa, mesmo sabendo o número da conta`));
+  await como('adminA', async () => {
+    const l = (await tenta(`select admin_accounts('${E.A}') as l`)).linhas[0]?.l ?? [];
+    verifica(l.some((x) => x.has_pin && x.member_id === mPin) && l.find((x) => x.member_id === mAdmin)?.is_me === true, '[contas] o administrador vê as contas');
+    verifica(!JSON.stringify(l).includes('$2'), '[contas] a lista nunca traz PINs');
+    verifica(!(await tenta(`select set_account_active('${mAdmin}', false)`)).ok, '[contas] o administrador não se desativa a si próprio');
+    verifica(!(await tenta(`select create_staff_account('${E.A}', null, 'José', null, '593826')`)).ok, '[contas] nome que se confunde com outro é recusado');
+    verifica(!(await tenta(`select create_staff_account('${E.A}', null, 'Maria Fraca', null, '111111')`)).ok && !(await tenta(`select 1/(select count(*) from people where name = 'Maria Fraca') as x`)).ok, '[contas] PIN fraco não deixa a conta a meio');
+    const nova = await tenta(`select create_staff_account('${E.A}', null, ' Maria  Nova ', 'Balcão', '593826') as id`);
+    verifica(nova.ok, '[contas] o administrador cria uma conta de staff');
+    await q('reset role');
+    let p = await pin('maria', '593826', 'ip5');
+    verifica(p.status === 'ok' && p.user_id === null, '[contas] a conta nova entra com o PIN');
+    const u = uid();
+    await q(`insert into auth.users (id, email) values ($1, 'pin-maria@teste.invalid')`, [u]);
+    await q(`select pin_link_user($1, 'pin-maria@teste.invalid')`, [p.person_id]);
+    verifica((await q('select count(*)::int as n from members where person_id = $1 and user_id = $2', [p.person_id, u])).rows[0].n === 1, '[contas] a primeira entrada usa a conta que já existe');
+    await q('set local role authenticated');
+    verifica((await tenta(`select set_account_active('${nova.linhas[0]?.id}', false)`)).ok, '[contas] o administrador desativa');
+    await q('reset role');
+    p = await pin('maria', '593826', 'ip5');
+    verifica(p.status === 'no_access', '[contas] conta desativada já não entra com o PIN');
+    await q('set local role authenticated');
+    verifica((await tenta(`select set_account_active('${nova.linhas[0]?.id}', true)`)).ok, '[contas] …e volta a ativar');
+    await q('reset role');
+    verifica((await pin('maria', '593826', 'ip5')).status === 'ok', '[contas] …e volta a entrar');
   });
   await q(`insert into contacts (company_id, group_name, name, data) values ($1, 'servicos', 'Privado', '{"privado":true}')`, [E.A]);
   await como('pin', async () => verifica((await tenta(`select id from contacts where name = 'Privado'`)).linhas.length === 0, '[contactos] staff não vê contactos privados'));

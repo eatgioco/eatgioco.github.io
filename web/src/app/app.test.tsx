@@ -34,6 +34,31 @@ let pinAnswer: [number, object] = [
 ]
 let passwordOk = true
 let calls: { method: string; url: string; body: string }[] = []
+const account = (o: object) => ({
+  person_id: "p0",
+  member_id: "m0",
+  name: "x",
+  job_title: null,
+  role: "staff",
+  email: null,
+  active: true,
+  is_me: false,
+  has_pin: true,
+  last_sign_in_at: null,
+  ...o,
+})
+const accounts = [
+  account({ name: "Ana", role: "admin", is_me: true, person_id: "p9" }),
+  account({ name: "Bishnu", person_id: "p1", member_id: "m1" }),
+  account({ name: "Rui", person_id: "p2", member_id: "m2", active: false }),
+  account({
+    name: "Zé",
+    person_id: "p3",
+    member_id: null,
+    role: null,
+    active: null,
+  }),
+]
 const areas = () =>
   role === "staff"
     ? { suppliers: "read", team: "read" }
@@ -45,12 +70,18 @@ beforeEach(() => {
   passwordOk = true
   pinAnswer = [200, { access_token: jwt, refresh_token: "r" }]
   history.replaceState(null, "", "/app/entrar")
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+  }))
   vi.stubGlobal(
     "fetch",
     async (input: Request | string | URL, init?: RequestInit) => {
       const url = input instanceof Request ? input.url : String(input)
       const method = init?.method ?? "GET"
-      calls.push({ method, url, body: String(init?.body ?? "") })
+      const body = String(init?.body ?? "")
+      calls.push({ method, url, body })
       const json = (s: number, b: unknown) =>
         new Response(s === 204 ? null : JSON.stringify(b), {
           status: s,
@@ -81,17 +112,13 @@ beforeEach(() => {
             areas: areas(),
           },
         ])
-      if (url.includes("/rpc/access_list"))
-        return json(200, [
-          {
-            person_id: "p1",
-            name: "Bishnu",
-            job_title: "Assembler",
-            has_pin: true,
-            role: null,
-            email: null,
-          },
-        ])
+      if (url.includes("/rpc/admin_accounts")) return json(200, accounts)
+      if (url.includes("/rpc/create_staff_account"))
+        return body.includes("Repetida")
+          ? json(400, { message: "name_taken", code: "P0001" })
+          : json(200, "m9")
+      if (/rpc\/set_(store_pin|account_active)/.test(url))
+        return json(204, null)
       if (url.includes("/rest/v1/suppliers"))
         return json(200, [
           {
@@ -138,7 +165,10 @@ afterEach(async () => {
 
 async function signInByEmail() {
   render(<App />)
-  await userEvent.type(await screen.findByRole("textbox", { name: "Email" }), "a@b.pt")
+  await userEvent.type(
+    await screen.findByRole("textbox", { name: "Email" }),
+    "a@b.pt"
+  )
   await userEvent.type(screen.getByLabelText("Palavra-passe"), "segredo-longo")
   await userEvent.click(screen.getByRole("button", { name: "Entrar" }))
 }
@@ -192,7 +222,7 @@ test("staff entra por PIN, só lê, e a sessão acaba ao fechar o browser", asyn
     await screen.findByText("112", { selector: '[data-slot="card-title"]' })
   ).toBeTruthy()
   expect(screen.queryByRole("button", { name: "Editar" })).toBeNull()
-  expect(screen.queryByRole("link", { name: "Acessos" })).toBeNull()
+  expect(screen.queryByRole("link", { name: "Contas" })).toBeNull()
 })
 
 test.each([
@@ -237,19 +267,116 @@ test("gerente cria um serviço; sem nome não grava", async () => {
   })
 })
 
-test("o administrador vê os acessos", async () => {
+async function openAccounts() {
   role = "admin"
   await signInByEmail()
-  await userEvent.click(await screen.findByRole("link", { name: "Acessos" }))
-  await screen.findByText("PIN definido")
-  await userEvent.click(screen.getByRole("button", { name: "Novo PIN" }))
-  await userEvent.type(
-    await screen.findByLabelText("PIN (6 números)"),
-    "123456"
+  await userEvent.click(await screen.findByRole("link", { name: "Contas" }))
+  await screen.findByText("Bishnu")
+}
+const sent = (rpc: string) =>
+  calls
+    .filter((c) => c.url.includes("/rpc/" + rpc))
+    .map((c) => JSON.parse(c.body))
+const row = (name: string) =>
+  within(
+    screen
+      .getAllByText(name)
+      .map((e) => e.closest("tr"))
+      .find(Boolean) as HTMLElement
   )
-  await userEvent.type(screen.getByLabelText("Repete o PIN"), "123456")
+
+test.each(["manager", "staff"])(
+  "%s não abre as contas, nem com o endereço",
+  async (r) => {
+    role = r
+    await signInByEmail()
+    await screen.findByText("Makro")
+    cleanup()
+    history.replaceState(null, "", "/app/contas")
+    render(<App />)
+    await screen.findByText("Makro")
+    expect(location.pathname).toBe("/app/contactos")
+    expect(calls.some((c) => c.url.includes("admin_accounts"))).toBe(false)
+  }
+)
+
+test("contas: estados, e a minha conta não se desativa", async () => {
+  await openAccounts()
+  row("Bishnu").getByText("Ativa")
+  row("Rui").getByText("Desativada")
+  row("Zé").getByText("Sem conta")
+  expect(row("Ana").queryByRole("button")).toBeNull()
+  await userEvent.type(screen.getByRole("searchbox"), "ze")
+  expect(screen.queryByText("Bishnu")).toBeNull()
+})
+
+test("contas: PIN fraco não segue, PIN bom segue", async () => {
+  await openAccounts()
+  await userEvent.click(row("Bishnu").getByRole("button"))
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Novo PIN" })
+  )
+  const pin = await screen.findByLabelText("PIN (6 números)")
+  const again = screen.getByLabelText("Repete o PIN")
+  await userEvent.type(pin, "123456")
+  await userEvent.type(again, "123456")
   await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
   await screen.findByText(/não pode ser 000000/)
+  expect(sent("set_store_pin")).toEqual([])
+  await userEvent.clear(pin)
+  await userEvent.clear(again)
+  await userEvent.type(pin, "482915")
+  await userEvent.type(again, "482915")
+  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
+  await screen.findByText("PIN novo de Bishnu guardado.")
+  expect(sent("set_store_pin")).toEqual([{ p_person: "p1", p_pin: "482915" }])
+})
+
+test("contas: desativar pede confirmação; ativar não", async () => {
+  await openAccounts()
+  await userEvent.click(row("Bishnu").getByRole("button"))
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Desativar" })
+  )
+  const dialog = within(await screen.findByRole("dialog"))
+  expect(sent("set_account_active")).toEqual([])
+  await userEvent.click(dialog.getByRole("button", { name: "Desativar" }))
+  await screen.findByText("Conta de Bishnu desativada.")
+  await userEvent.click(row("Rui").getByRole("button"))
+  await userEvent.click(await screen.findByRole("menuitem", { name: "Ativar" }))
+  await screen.findByText("Conta de Rui ativada.")
+  expect(sent("set_account_active")).toEqual([
+    { p_member: "m1", p_active: false },
+    { p_member: "m2", p_active: true },
+  ])
+})
+
+test("contas: criar uma pessoa nova e dar conta a quem já é da equipa", async () => {
+  await openAccounts()
+  await userEvent.click(screen.getByRole("button", { name: "Nova conta" }))
+  await userEvent.type(await screen.findByLabelText("Nome"), "Repetida")
+  await userEvent.type(screen.getByLabelText("PIN (6 números)"), "482915")
+  await userEvent.type(screen.getByLabelText("Repete o PIN"), "482915")
+  await userEvent.click(screen.getByRole("button", { name: "Criar conta" }))
+  await screen.findByText(/Já há alguém com este nome/)
+  await userEvent.clear(screen.getByLabelText("Nome"))
+  await userEvent.type(screen.getByLabelText("Nome"), "Eva")
+  await userEvent.click(screen.getByRole("button", { name: "Criar conta" }))
+  await screen.findByText("Conta de Eva criada.")
+  await userEvent.click(row("Zé").getByRole("button", { name: "Criar conta" }))
+  expect(screen.queryByLabelText("Nome")).toBeNull()
+  await userEvent.type(
+    await screen.findByLabelText("PIN (6 números)"),
+    "593826"
+  )
+  await userEvent.type(screen.getByLabelText("Repete o PIN"), "593826")
+  await userEvent.click(screen.getByRole("button", { name: "Criar conta" }))
+  await screen.findByText("Conta de Zé criada.")
+  expect(sent("create_staff_account").at(-1)).toMatchObject({
+    p_company: "c1",
+    p_person: "p3",
+    p_pin: "593826",
+  })
 })
 
 test("link do email só se gasta quando a pessoa carrega no botão", async () => {
