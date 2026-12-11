@@ -2027,10 +2027,13 @@ Publicado em `backhouse-os.pages.dev/app/` (a Cloudflare corre `scripts/monta-si
   melhor. Antes de construir: dizer ao Manel o que se tira de cada um, com a fonte, e esperar pelo sim.
 - **Página de administrador: ler SEMPRE `docs/decisoes-administrador.md` antes de continuar** (também depois de a conversa
   compactar) e atualizá-lo a cada decisão do Manel.
-- **Funções e acessos**: `roles` + `permissions` (nível por área, da função ou exceção da pessoa) + `member_stores`.
-  `members.role` é só `admin`|`member`; a função está em `role_id`. Só se gravam por `save_role`, `save_access`,
-  `set_admin`, `archive_role` (ninguém dá o que não tem). Quem entra com PIN tem uma conta própria (`pin_user_id`) e
-  `gioco.pin_limit()` corta-lhe as áreas sensíveis. Tabelas com `store_id` só mostram as lojas da pessoa (`own_stores`).
+- **Funções e permissões** (migração `20261215090000_permissions.sql`): `roles` (de origem: administrator, store_manager, supervisor,
+  employee) + `grants` (permissão e valor `on`|`self`|`stores`|`company`, da função ou exceção da pessoa) + `roles.visibility`/`role_sees`
+  (que pessoas se veem) + `member_stores`. Lista de permissões em `gioco.permission_catalog()`. `members.role` é só `admin`|`member`.
+  Toda a mudança de acessos passa por `change_access` (só administradores): se altera os acessos de alguém, responde com o ganha/perde e
+  não grava até ser confirmada. Fica em `gioco.access_history`. Para saber se alguém pode: `gioco.can_on(permissão, pessoa)`.
+  As áreas (`gioco.can`) só abrem a administradores até cada uma ser construída. Quem entra com PIN tem conta própria (`pin_user_id`)
+  e só chega aos próprios dados. Tabelas com `store_id` só mostram as lojas da pessoa (`own_stores`).
 - **Página nova**: componente em `web/src/pages/`, rota em `web/src/app/app.tsx` e endereço em
   `web/src/config/routes.json` (a Cloudflare serve um ficheiro por endereço).
 - **Entrada**: email + palavra-passe (Supabase Auth; só por convite) para dono e gerentes; nome + PIN para o staff.

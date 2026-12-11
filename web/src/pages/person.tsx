@@ -2,19 +2,13 @@ import { MoreHorizontal } from "lucide-react"
 import { useState } from "react"
 import { Navigate, useNavigate, useSearchParams } from "react-router"
 
-import { useAccess, type Level } from "@/app/access"
+import { useAccess } from "@/app/access"
+import { useAccessChange } from "@/components/access-change"
 import { BackLink } from "@/components/back-link"
 import { PersonStatus } from "@/components/person-status"
 import { LoadFailed, Loading } from "@/components/status"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,19 +26,19 @@ import {
 import routes from "@/config/routes.json"
 import { t, type TextKey } from "@/i18n"
 import {
-  areaName,
-  LEVELS,
-  levelName,
-  refusal,
+  ADMINISTRATOR,
+  choicesIn,
+  permissionName,
+  setGrant,
   statusOf,
   useOverview,
-  within,
-  withinAll,
-  type Levels,
+  valueName,
+  type Grants,
   type Member,
   type Overview,
-} from "@/lib/levels"
-import { supabase } from "@/lib/supabase"
+  type Permission,
+  type Value,
+} from "@/lib/permissions"
 
 /** One person: /person?id=… */
 export function PersonPage() {
@@ -62,7 +56,7 @@ export function PersonPage() {
           <div className="flex max-w-2xl flex-wrap items-center gap-2">
             <h1 className="text-lg font-medium">{m.name}</h1>
             <PersonStatus status={statusOf(m)} />
-            {data.can_grant_admin && !m.is_me && !m.only_pin && (
+            {data.can_edit && !m.is_me && !m.only_pin && (
               <AdminMenu member={m} onDone={reload} />
             )}
           </div>
@@ -85,32 +79,7 @@ function AdminMenu({
   member: Member
   onDone: () => void
 }) {
-  type Change = { title: TextKey; admin: boolean; canGrant: boolean }
-  const [change, setChange] = useState<Change>()
-  const [error, setError] = useState<TextKey>()
-  const [busy, setBusy] = useState(false)
-  const changes: Change[] = m.is_admin
-    ? [
-        {
-          title: m.can_grant_admin ? "person.stopGrant" : "person.letGrant",
-          admin: true,
-          canGrant: !m.can_grant_admin,
-        },
-        { title: "person.removeAdmin", admin: false, canGrant: false },
-      ]
-    : [{ title: "person.makeAdmin", admin: true, canGrant: false }]
-  const confirm = async (c: Change) => {
-    setBusy(true)
-    const { error } = await supabase.rpc("set_admin", {
-      p_member: m.id,
-      p_admin: c.admin,
-      p_can_grant: c.canGrant,
-    })
-    setBusy(false)
-    if (error) return setError(refusal(error.message))
-    setChange(undefined)
-    onDone()
-  }
+  const { send, dialog } = useAccessChange(onDone)
   return (
     <>
       <DropdownMenu>
@@ -124,108 +93,77 @@ function AdminMenu({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start">
-          {changes.map((c) => (
-            <DropdownMenuItem
-              key={c.title}
-              onSelect={() => (setError(undefined), setChange(c))}
-            >
-              {t(c.title)}
-            </DropdownMenuItem>
-          ))}
+          <DropdownMenuItem
+            onSelect={() =>
+              send({ type: "admin", member: m.id, admin: !m.is_admin })
+            }
+          >
+            {t(m.is_admin ? "person.removeAdmin" : "person.makeAdmin")}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      <Dialog
-        open={!!change}
-        onOpenChange={(open) => !open && setChange(undefined)}
-      >
-        {change && (
-          <DialogContent aria-describedby={undefined}>
-            <DialogHeader>
-              <DialogTitle>
-                {m.name}: {t(change.title)}?
-              </DialogTitle>
-            </DialogHeader>
-            {error && <FieldError>{t(error)}</FieldError>}
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setChange(undefined)}>
-                {t("common.cancel")}
-              </Button>
-              <Button disabled={busy} onClick={() => confirm(change)}>
-                {t("common.confirm")}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        )}
-      </Dialog>
+      {dialog}
     </>
   )
 }
 
 /** Role, stores and exceptions. What cannot be given is not offered. */
 function AccessForm({ member: m, data }: { member: Member; data: Overview }) {
-  const access = useAccess()
   const go = useNavigate()
   const [roleId, setRoleId] = useState(m.role_id ?? "")
   const [allStores, setAllStores] = useState(m.all_stores)
   const [stores, setStores] = useState(m.stores)
-  const [exceptions, setExceptions] = useState<Levels>(m.exceptions)
+  const [exceptions, setExceptions] = useState<Grants>(m.exceptions ?? {})
   const [pending, setPending] = useState<string[]>([])
   const [error, setError] = useState<TextKey>()
-  const [busy, setBusy] = useState(false)
+  const { send, busy, dialog } = useAccessChange(() => go("/" + routes.people))
+  const canEdit = data.can_edit && !m.is_me
 
-  const me = data.members.find((x) => x.is_me)
-  const mySight = me && (me.is_admin || me.all_stores)
-  const myStores = (id: string) => !!mySight || !!me?.stores.includes(id)
-  const roleLevels = (id: string | null) =>
-    data.roles.find((r) => r.id === id)?.levels ?? {}
-  const canEdit =
-    access.areas.people === "write" &&
-    !m.is_me &&
-    withinAll({ ...roleLevels(m.role_id), ...m.exceptions }, access.areas) &&
-    (!!mySight || (!m.all_stores && m.stores.every(myStores)))
-
-  const role = roleLevels(roleId)
-  // the most this person can be given in an area
-  const allowed = (area: string, l: Level) =>
-    within(l, access.areas[area]) &&
-    (!m.only_pin || within(l, data.pin_limits[area]))
-  const choices = (area: string) =>
-    LEVELS.filter((l) => l !== (role[area] ?? "") && allowed(area, l))
-  const reachable = (area: string) => !m.only_pin || !!data.pin_limits[area]
-  const isException = (area: string) =>
-    area in exceptions && exceptions[area] !== (role[area] ?? "")
-  const shown = data.areas.filter(
-    (a) => reachable(a) && (isException(a) || pending.includes(a))
+  const role = data.roles.find((r) => r.id === roleId)
+  const ofRole = (key: string): Value => role?.grants?.[key] ?? ""
+  // What this person can be given; with only a PIN, nothing beyond their own data.
+  const choices = (p: Permission): Value[] =>
+    p.admin_only || (m.only_pin && p.key !== "see_personal_info")
+      ? []
+      : ["", ...choicesIn(p, role).filter((v) => !m.only_pin || v === "self")]
+  // Only what differs from the role, and is possible in it.
+  const real = Object.fromEntries(
+    data.catalog
+      .filter(
+        (p) =>
+          p.key in exceptions &&
+          exceptions[p.key] !== ofRole(p.key) &&
+          choices(p).includes(exceptions[p.key])
+      )
+      .map((p) => [p.key, exceptions[p.key]])
   )
-  const addable = data.areas.filter(
-    (a) => reachable(a) && !shown.includes(a) && choices(a).length > 0
-  )
-  const reset = (area: string) => {
-    const next = { ...exceptions }
-    delete next[area]
-    setExceptions(next)
-    setPending(pending.filter((a) => a !== area))
+  const set = (key: string, v: Value) => {
+    const all: Grants = {}
+    for (const p of data.catalog) all[p.key] = real[p.key] ?? ofRole(p.key)
+    setExceptions(setGrant(all, data.catalog, key, v))
+    setPending(pending.filter((k) => k !== key))
+    setError(undefined)
   }
+  const shown = data.catalog.filter(
+    (p) => p.key in real || pending.includes(p.key)
+  )
+  const addable = data.catalog.filter(
+    (p) => !shown.includes(p) && choices(p).some((v) => v !== ofRole(p.key))
+  )
 
-  const submit = async (e: React.SubmitEvent) => {
+  const submit = (e: React.SubmitEvent) => {
     e.preventDefault()
     if (!roleId) return setError("person.chooseRole")
-    if (pending.some((a) => !(a in exceptions)))
-      return setError("person.chooseLevel")
-    setBusy(true)
+    if (pending.length > 0) return setError("person.chooseLevel")
     setError(undefined)
-    const { error } = await supabase.rpc("save_access", {
-      p_member: m.id,
-      p_role: roleId,
-      p_exceptions: Object.fromEntries(
-        Object.entries(exceptions).filter(([a]) => isException(a))
-      ),
-      p_all_stores: allStores,
-      p_stores: allStores ? [] : stores,
+    void send({
+      type: "person",
+      member: m.id,
+      role: roleId,
+      exceptions: real,
+      all_stores: allStores,
+      stores: allStores ? [] : stores,
     })
-    setBusy(false)
-    if (error) setError(refusal(error.message))
-    else go("/" + routes.people)
   }
   const check = (
     id: string,
@@ -253,9 +191,7 @@ function AccessForm({ member: m, data }: { member: Member; data: Overview }) {
           </SelectTrigger>
           <SelectContent>
             {data.roles
-              .filter(
-                (r) => r.id === m.role_id || withinAll(r.levels, access.areas)
-              )
+              .filter((r) => r.key !== ADMINISTRATOR)
               .map((r) => (
                 <SelectItem key={r.id} value={r.id}>
                   {r.name}
@@ -266,60 +202,55 @@ function AccessForm({ member: m, data }: { member: Member; data: Overview }) {
       </Field>
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-medium">{t("person.stores")}</h2>
-        {(mySight || allStores) &&
+        {(canEdit || allStores) &&
           check("all-stores", t("person.allStores"), allStores, setAllStores)}
         {!allStores &&
-          data.stores
-            .filter((s) => myStores(s.id) || stores.includes(s.id))
-            .map((s) =>
-              check("store-" + s.id, s.name, stores.includes(s.id), (on) =>
-                setStores(
-                  on ? [...stores, s.id] : stores.filter((x) => x !== s.id)
-                )
+          data.stores.map((s) =>
+            check("store-" + s.id, s.name, stores.includes(s.id), (on) =>
+              setStores(
+                on ? [...stores, s.id] : stores.filter((x) => x !== s.id)
               )
-            )}
+            )
+          )}
       </section>
-      {(canEdit || shown.length > 0) && (
+      {(canEdit ? shown.length + addable.length : shown.length) > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-sm font-medium">{t("person.exceptions")}</h2>
-          {shown.map((a) => {
-            const area = t(areaName(a))
-            const mine = exceptions[a]
-            const options = choices(a)
+          {shown.map((p) => {
+            const name = t(permissionName(p.key))
             return (
               <div
-                key={a}
+                key={p.key}
                 className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border p-3"
               >
-                <span className="flex-1 font-medium">{area}</span>
+                <span className="flex-1 font-medium">{name}</span>
                 <span className="text-sm text-muted-foreground">
-                  {t("person.role")}: {t(levelName(role[a] ?? ""))}
+                  {t("person.role")}: {t(valueName(ofRole(p.key), role))}
                 </span>
                 <span className="flex items-center gap-2 text-sm">
                   {t("person.this")}:
                   {canEdit ? (
                     <Select
-                      value={mine === undefined ? "" : mine || "none"}
+                      value={p.key in real ? real[p.key] || "off" : ""}
                       onValueChange={(v) =>
-                        setExceptions({
-                          ...exceptions,
-                          [a]: LEVELS.find((l) => l === v) ?? "",
-                        })
+                        set(p.key, v === "off" ? "" : (v as Value))
                       }
                     >
-                      <SelectTrigger aria-label={area}>
+                      <SelectTrigger aria-label={name}>
                         <SelectValue placeholder={t("person.choose")} />
                       </SelectTrigger>
                       <SelectContent>
-                        {options.map((l) => (
-                          <SelectItem key={l} value={l || "none"}>
-                            {t(levelName(l))}
-                          </SelectItem>
-                        ))}
+                        {choices(p)
+                          .filter((v) => v !== ofRole(p.key))
+                          .map((v) => (
+                            <SelectItem key={v} value={v || "off"}>
+                              {t(valueName(v, role))}
+                            </SelectItem>
+                          ))}
                       </SelectContent>
                     </Select>
                   ) : (
-                    t(levelName(mine ?? ""))
+                    t(valueName(real[p.key], role))
                   )}
                 </span>
                 {canEdit && (
@@ -327,8 +258,8 @@ function AccessForm({ member: m, data }: { member: Member; data: Overview }) {
                     type="button"
                     variant="outline"
                     size="sm"
-                    aria-label={`${t("person.reset")}: ${area}`}
-                    onClick={() => reset(a)}
+                    aria-label={`${t("person.reset")}: ${name}`}
+                    onClick={() => set(p.key, ofRole(p.key))}
                   >
                     {t("person.reset")}
                   </Button>
@@ -344,17 +275,12 @@ function AccessForm({ member: m, data }: { member: Member; data: Overview }) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
-                {addable.map((a) => (
+                {addable.map((p) => (
                   <DropdownMenuItem
-                    key={a}
-                    onSelect={() => {
-                      const next = { ...exceptions }
-                      delete next[a]
-                      setExceptions(next)
-                      setPending([...pending, a])
-                    }}
+                    key={p.key}
+                    onSelect={() => setPending([...pending, p.key])}
                   >
-                    {t(areaName(a))}
+                    {t(permissionName(p.key))}
                   </DropdownMenuItem>
                 ))}
               </DropdownMenuContent>
@@ -363,6 +289,7 @@ function AccessForm({ member: m, data }: { member: Member; data: Overview }) {
         </section>
       )}
       {error && <FieldError>{t(error)}</FieldError>}
+      {dialog}
       {canEdit && (
         <Button type="submit" disabled={busy} className="self-start">
           {t(busy ? "common.saving" : "common.save")}

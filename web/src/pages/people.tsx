@@ -29,12 +29,10 @@ import {
   useOverview,
   type Member,
   type Overview,
-} from "@/lib/levels"
+} from "@/lib/permissions"
 
 const roleOf = (m: Member, data: Overview) =>
-  m.is_admin
-    ? t("role.admin")
-    : (data.roles.find((r) => r.id === m.role_id)?.name ?? t("common.nothing"))
+  data.roles.find((r) => r.id === m.role_id)?.name ?? t("common.nothing")
 
 const everyStore = (m: Member) => m.is_admin || m.all_stores
 const storesOf = (m: Member, data: Overview) =>
@@ -56,8 +54,9 @@ export function PeoplePage() {
   const rows = data?.members.filter((m) => {
     const is = statusOf(m)
     return (
+      !m.external &&
       normalize(m.name).includes(normalize(search)) &&
-      (role === "any" || role === (m.is_admin ? "admin" : m.role_id)) &&
+      (role === "any" || role === m.role_id) &&
       (store === "any" || everyStore(m) || m.stores.includes(store)) &&
       (status === "any" ||
         status === is ||
@@ -101,7 +100,6 @@ export function PeoplePage() {
             />
             {filter("person.role", role, setRole, [
               { id: "any", name: t("people.anyRole") },
-              { id: "admin", name: t("role.admin") },
               ...data.roles,
             ])}
             {filter("person.stores", store, setStore, [

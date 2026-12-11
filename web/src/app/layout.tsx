@@ -56,9 +56,9 @@ export function SignedIn() {
   return <Shell />
 }
 
-/** Pages for whoever may see an area. */
-export function AreaOnly({ area }: { area: string }) {
-  return useAccess().areas[area] ? (
+/** Pages only for some people. */
+export function Only({ to }: { to: (a: Access) => boolean }) {
+  return to(useAccess()) ? (
     <Outlet />
   ) : (
     <Navigate to={"/" + routes.contacts} replace />
@@ -67,14 +67,13 @@ export function AreaOnly({ area }: { area: string }) {
 
 type Entry = {
   to: string
-  /** Another address where it shows as open. */
-  also?: string
+  /** Other addresses where it shows as open. */
+  also?: string[]
   label: TextKey
   icon: LucideIcon
   show?: (a: Access) => boolean
 }
 type Group = { label: TextKey; entries: Entry[] }
-const managesPeople = (a: Access) => !!a.areas.people
 
 // The side menu. A page joins it when it is ready.
 const MENU: Group[] = [
@@ -89,17 +88,17 @@ const MENU: Group[] = [
     entries: [
       {
         to: "/" + routes.people,
-        also: "/" + routes.person,
+        also: ["/" + routes.person],
         label: "nav.people",
         icon: Users,
-        show: managesPeople,
+        show: (a) => a.sees_people,
       },
       {
         to: "/" + routes.roles,
-        also: "/" + routes.role,
+        also: ["/" + routes.role, "/" + routes.accessHistory],
         label: "nav.roles",
         icon: ShieldCheck,
-        show: managesPeople,
+        show: (a) => a.is_admin,
       },
     ],
   },
@@ -155,7 +154,7 @@ function SideMenu() {
                   <SidebarMenuItem key={e.to}>
                     <SidebarMenuButton
                       asChild
-                      isActive={[e.to, e.also].includes(pathname)}
+                      isActive={[e.to, ...(e.also ?? [])].includes(pathname)}
                     >
                       <Link to={e.to} onClick={() => setOpenMobile(false)}>
                         <e.icon />
@@ -178,7 +177,7 @@ function SideMenu() {
                   <span className="flex flex-1 flex-col">
                     <span>{access.name}</span>
                     <span className="text-xs text-muted-foreground">
-                      {access.is_admin ? t("role.admin") : access.role_name}
+                      {access.role_name}
                     </span>
                   </span>
                   <ChevronsUpDown />

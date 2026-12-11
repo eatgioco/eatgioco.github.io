@@ -50,31 +50,73 @@ let myLanguage: string | null = null
 const sessions = (s: Storage) =>
   Object.keys(s).filter((k) => k.startsWith("sb-")).length
 let calls: { method: string; url: string; body: string }[] = []
+const perm = (
+  key: string,
+  scopes: string[],
+  needs: string | null = null,
+  admin_only = false
+) => ({ key, theme: "employees", scopes, needs, admin_only })
+const ALL = ["self", "stores", "company"]
 const overview = {
-  areas: ["sales", "cash", "banking", "people"],
-  pin_limits: { sales: "write", cash: "write", banking: "", people: "" },
-  can_grant_admin: true,
+  can_edit: true,
+  catalog: [
+    perm("add_employees", ["on"]),
+    perm("import_employees", ["on"], "add_employees"),
+    perm("see_personal_info", ALL),
+    perm("edit_personal_info", ALL, "see_personal_info"),
+    perm("terminate", ["stores", "company"]),
+    perm("manage_admins", ["on"], null, true),
+  ],
   stores: [
     { id: "s1", name: "Loja Um" },
     { id: "s2", name: "Loja Dois" },
   ],
   roles: [
     {
+      id: "r0",
+      name: "Administrator",
+      key: "administrator",
+      people: 1,
+      visibility: "company",
+      seen: [],
+      grants: { add_employees: "on", manage_admins: "on" },
+    },
+    {
       id: "r1",
       name: "Sala",
-      people: 2,
-      levels: { cash: "read", sales: "read" },
+      key: null,
+      people: 1,
+      visibility: "stores",
+      seen: [],
+      grants: { see_personal_info: "stores", edit_personal_info: "stores" },
     },
-    { id: "r2", name: "Livre", people: 0, levels: {} },
+    {
+      id: "r2",
+      name: "Livre",
+      key: null,
+      people: 0,
+      visibility: "self",
+      seen: [],
+      grants: {},
+    },
+    {
+      id: "r3",
+      name: "Employee",
+      key: "employee",
+      people: 1,
+      visibility: "self",
+      seen: [],
+      grants: { see_personal_info: "self" },
+    },
   ],
   members: [
     {
       id: "m9",
       name: "Ana",
-      role_id: null,
+      role_id: "r0",
       is_admin: true,
-      can_grant_admin: true,
       active: true,
+      external: false,
       is_me: true,
       only_pin: false,
       all_stores: true,
@@ -84,31 +126,32 @@ const overview = {
     {
       id: "m1",
       name: "Bishnu",
-      role_id: "r1",
+      role_id: "r3",
       is_admin: false,
-      can_grant_admin: false,
       active: true,
+      external: false,
       is_me: false,
       only_pin: true,
       all_stores: false,
       stores: ["s1"],
-      exceptions: { sales: "" },
+      exceptions: {},
     },
     {
       id: "m2",
       name: "Rui",
-      role_id: "r2",
+      role_id: "r1",
       is_admin: false,
-      can_grant_admin: false,
       active: false,
+      external: false,
       is_me: false,
       only_pin: false,
       all_stores: true,
       stores: [],
-      exceptions: {},
+      exceptions: { terminate: "stores" },
     },
   ],
 }
+let askFirst = false
 const areas = () =>
   role === "staff"
     ? { suppliers: "read", team: "read" }
@@ -123,6 +166,7 @@ const areas = () =>
 beforeEach(() => {
   calls = []
   role = "manager"
+  askFirst = false
   companyLanguage = "pt"
   myLanguage = null
   setLanguage("pt")
@@ -171,6 +215,7 @@ beforeEach(() => {
             name: "Ana",
             is_admin: role === "admin",
             role_name: role,
+            sees_people: role === "admin",
             areas: areas(),
           },
         ])
@@ -183,8 +228,56 @@ beforeEach(() => {
         return json(200, [{ id: "c1" }])
       }
       if (url.includes("/rpc/access_overview")) return json(200, overview)
-      if (/rpc\/(save_access|save_role|archive_role|set_admin)/.test(url))
-        return json(204, null)
+      if (url.includes("/rpc/change_access"))
+        return json(
+          200,
+          askFirst && !JSON.parse(body).p_confirm
+            ? {
+                saved: false,
+                confirm: "abc",
+                changes: [
+                  {
+                    id: "m2",
+                    name: "Rui",
+                    gains: [
+                      {
+                        kind: "permission",
+                        key: "add_employees",
+                        label: "",
+                        from: "",
+                        to: "on",
+                      },
+                      { kind: "person", key: "m1", label: "Bishnu" },
+                    ],
+                    loses: [
+                      {
+                        kind: "permission",
+                        key: "see_personal_info",
+                        label: "",
+                        from: "stores",
+                        to: "self",
+                      },
+                    ],
+                  },
+                ],
+              }
+            : { saved: true }
+        )
+      if (url.includes("/rpc/create_role")) return json(200, "r2")
+      if (/rpc\/(archive_role|rename_role)/.test(url)) return json(204, null)
+      if (url.includes("/rpc/access_history"))
+        return json(200, [
+          {
+            id: 5,
+            at: "2026-12-11T10:00:00Z",
+            actor_name: "Ana",
+            kind: "role_edited",
+            role_name: "Sala",
+            member_name: null,
+            before: { grants: { terminate: "" } },
+            after: { grants: { terminate: "stores" } },
+          },
+        ])
       if (url.includes("/rest/v1/suppliers"))
         return json(200, [
           {
@@ -431,7 +524,7 @@ test("pessoas: só nome, função, lojas e estado; pesquisa e filtros", async ()
   await userEvent.type(screen.getByRole("searchbox"), "bís")
   expect(names()).toEqual(["Bishnu"])
   await userEvent.clear(screen.getByRole("searchbox"))
-  await pick("Função", "Administrador")
+  await pick("Função", "Administrator")
   expect(names()).toEqual(["Ana"])
   await pick("Função", "Qualquer função")
   await pick("Lojas", "Loja Dois") // whoever has every store counts
@@ -442,118 +535,257 @@ test("pessoas: só nome, função, lojas e estado; pesquisa e filtros", async ()
   screen.getByText("Ninguém para mostrar.")
 })
 
-test("pessoa: função, lojas e exceções", async () => {
+async function openPerson(name: string) {
   await openPage("Pessoas", "Pessoas")
-  await userEvent.click(await screen.findByRole("link", { name: "Bishnu" }))
-  await screen.findByRole("heading", { name: "Bishnu" })
-  expect(location.pathname + location.search).toBe("/app/person?id=m1")
-  screen.getByText("Função: Ver") // the exception in sales: role View, person None
-  expect(screen.queryByRole("button", { name: "Ações" })).toBeNull() // only PIN
-  // only the areas a PIN reaches, and only levels I have
+  await userEvent.click(await screen.findByRole("link", { name }))
+  await screen.findByRole("heading", { name })
+}
+test("pessoa: função, lojas e exceções; o que depende de outra vai atrás", async () => {
+  await openPerson("Rui")
+  screen.getByText("Função: Desligado") // the exception he already has
   await userEvent.click(screen.getByRole("button", { name: "Nova exceção" }))
   expect(
     (await screen.findAllByRole("menuitem")).map((e) => e.textContent)
-  ).toEqual(["Caixa"])
-  await userEvent.click(screen.getByRole("menuitem", { name: "Caixa" }))
+  ).toEqual([
+    "Adicionar pessoas",
+    "Importar pessoas",
+    "Ver dados pessoais",
+    "Editar dados pessoais",
+  ])
+  await userEvent.click(
+    screen.getByRole("menuitem", { name: "Ver dados pessoais" })
+  )
   await save()
-  await screen.findByText("Escolhe o nível da exceção nova.")
-  await pick("Caixa", "Editar")
-  await userEvent.click(screen.getByRole("button", { name: "Repor: Vendas" }))
-  await userEvent.click(screen.getByRole("checkbox", { name: "Loja Dois" }))
+  await screen.findByText("Escolhe o que a exceção nova dá.")
+  // never beyond what the role sees
+  await userEvent.click(
+    screen.getByRole("combobox", { name: "Ver dados pessoais" })
+  )
+  expect(
+    (await screen.findAllByRole("option")).map((e) => e.textContent)
+  ).toEqual(["Desligado", "Só dos próprios"])
+  await userEvent.click(screen.getByRole("option", { name: "Desligado" }))
+  await userEvent.click(
+    screen.getByRole("button", { name: "Repor: Dar saída a pessoas" })
+  )
   await save()
   await screen.findByRole("heading", { name: "Pessoas" })
-  expect(sent("save_access")).toEqual([
+  expect(sent("change_access")).toEqual([
     {
-      p_member: "m1",
-      p_role: "r1",
-      p_exceptions: { cash: "write" },
-      p_all_stores: false,
-      p_stores: ["s1", "s2"],
+      p_company: "c1",
+      p_change: {
+        type: "person",
+        member: "m2",
+        role: "r1",
+        exceptions: { see_personal_info: "", edit_personal_info: "" },
+        all_stores: true,
+        stores: [],
+      },
+      p_confirm: null,
     },
   ])
 })
 
-test("pessoa: mudar de função mantém só as exceções que ainda o são", async () => {
-  await openPage("Pessoas", "Pessoas")
-  await userEvent.click(await screen.findByRole("link", { name: "Bishnu" }))
-  await screen.findByRole("heading", { name: "Bishnu" })
-  await pick("Função", "Livre") // no sales in that role: the exception vanishes
+test("pessoa: quem só tem PIN não recebe o que um PIN não abre; exceções impossíveis caem", async () => {
+  await openPerson("Bishnu")
+  expect(screen.queryByRole("button", { name: "Ações" })).toBeNull()
+  await userEvent.click(screen.getByRole("button", { name: "Nova exceção" }))
+  expect(
+    (await screen.findAllByRole("menuitem")).map((e) => e.textContent)
+  ).toEqual(["Ver dados pessoais"])
+  cleanup()
+  await supabase.auth.signOut({ scope: "local" })
+  history.replaceState(null, "", "/app/sign-in")
+  await openPerson("Rui")
+  await userEvent.click(screen.getByRole("combobox", { name: "Função" }))
+  // the administrator role is not given here
+  expect(
+    (await screen.findAllByRole("option")).map((e) => e.textContent)
+  ).toEqual(["Sala", "Livre", "Employee"])
+  await userEvent.click(screen.getByRole("option", { name: "Livre" }))
   expect(screen.queryByRole("button", { name: /^Repor/ })).toBeNull()
   await userEvent.click(
     screen.getByRole("checkbox", { name: "Todas as lojas" })
   )
-  expect(screen.queryByRole("checkbox", { name: "Loja Um" })).toBeNull()
+  await userEvent.click(screen.getByRole("checkbox", { name: "Loja Um" }))
   await save()
-  await waitFor(() => expect(sent("save_access")).toHaveLength(1))
-  expect(sent("save_access")[0]).toMatchObject({
-    p_role: "r2",
-    p_exceptions: {},
-    p_all_stores: true,
-    p_stores: [],
+  await waitFor(() => expect(sent("change_access")).toHaveLength(1))
+  expect(sent("change_access")[0]).toMatchObject({
+    p_change: { role: "r2", exceptions: {}, stores: ["s1"], all_stores: false },
   })
 })
 
-test("pessoa: o administrador tem só acesso total; dar o estatuto confirma-se", async () => {
-  await openPage("Pessoas", "Pessoas")
-  await userEvent.click(await screen.findByRole("link", { name: "Ana" }))
+test("pessoa: o administrador tem só acesso total; dar o estatuto mostra o que muda", async () => {
+  askFirst = true
+  await openPerson("Ana")
   await screen.findByText("Acesso total")
   expect(screen.queryByRole("combobox")).toBeNull()
-  expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull()
   await userEvent.click(screen.getAllByRole("link", { name: "Pessoas" })[0])
   await userEvent.click(await screen.findByRole("link", { name: "Rui" }))
   await userEvent.click(await screen.findByRole("button", { name: "Ações" }))
   await userEvent.click(
     await screen.findByRole("menuitem", { name: "Tornar administrador" })
   )
-  expect(sent("set_admin")).toEqual([])
-  await userEvent.click(
-    await screen.findByRole("button", { name: "Confirmar" })
-  )
+  const dialog = within(await screen.findByRole("dialog"))
+  dialog.getByText("Adicionar pessoas")
+  dialog.getByText("Ver: Bishnu")
+  dialog.getByText("Ver dados pessoais: Das suas lojas → Só dos próprios")
+  await userEvent.click(dialog.getByRole("button", { name: "Confirmar" }))
   await waitFor(() =>
-    expect(sent("set_admin")).toEqual([
-      { p_member: "m2", p_admin: true, p_can_grant: false },
+    expect(sent("change_access")).toMatchObject([
+      {
+        p_change: { type: "admin", member: "m2", admin: true },
+        p_confirm: null,
+      },
+      { p_confirm: "abc" },
     ])
   )
 })
 
-test("funções: abrir, duplicar e gravar; só os níveis que tenho", async () => {
+const menu = async (button: string) => {
+  await userEvent.click(await screen.findByRole("button", { name: button }))
+  return (await screen.findAllByRole("menuitem")).map((e) => e.textContent)
+}
+const choose = async (item: string) =>
+  userEvent.click(screen.getByRole("menuitem", { name: item }))
+
+test("funções: pessoas e permissões de cada uma; duplicar; só se apaga a vazia", async () => {
   await openPage("Funções", "Funções")
-  await userEvent.click(await screen.findByRole("link", { name: "Sala" }))
-  const archive = await screen.findByRole("button", { name: "Arquivar" })
-  expect((archive as HTMLButtonElement).disabled).toBe(true) // people have it
-  await userEvent.click(screen.getByRole("link", { name: "Duplicar" }))
-  await screen.findByRole("heading", { name: "Nova função" })
-  expect((screen.getByLabelText("Função") as HTMLInputElement).value).toBe(
+  await screen.findByText("Sala")
+  expect(
+    screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) =>
+        [...r.querySelectorAll("td")].slice(0, 3).map((c) => c.textContent)
+      )
+  ).toEqual([
+    ["Administrator", "1", "2"],
+    ["Sala", "1", "2"],
+    ["Livre", "0", "0"],
+    ["Employee", "1", "1"],
+  ])
+  expect(await menu("Ações: Administrator")).toEqual([
+    "Duplicar",
+    "Visibilidade",
+  ])
+  await userEvent.keyboard("{Escape}")
+  expect(await menu("Ações: Livre")).toContain("Apagar")
+  await choose("Apagar")
+  await userEvent.click(await screen.findByRole("button", { name: "Apagar" }))
+  await waitFor(() => expect(sent("archive_role")).toEqual([{ p_role: "r2" }]))
+  expect(await menu("Ações: Sala")).not.toContain("Apagar") // someone has it
+  await choose("Duplicar")
+  expect((await screen.findByLabelText<HTMLInputElement>("Nome")).value).toBe(
     "Cópia de Sala"
   )
-  const area = (name: string) =>
-    within(screen.getByRole("radiogroup", { name }))
-  expect(area("Vendas").getAllByRole("radio")).toHaveLength(2) // I only view sales
-  expect(screen.queryByRole("radiogroup", { name: "Banco" })).toBeNull()
-  await userEvent.click(area("Vendas").getByRole("radio", { name: "Nada" }))
-  await userEvent.click(area("Caixa").getByRole("radio", { name: "Editar" }))
   await save()
-  await screen.findByRole("heading", { name: "Funções" })
-  expect(sent("save_role")).toEqual([
-    {
-      p_company: "c1",
-      p_role: null,
-      p_name: "Cópia de Sala",
-      p_levels: { cash: "write", sales: "" },
-    },
+  await screen.findByRole("heading", { name: "Livre" })
+  expect(sent("create_role")).toEqual([
+    { p_company: "c1", p_name: "Cópia de Sala", p_copy: "r1" },
   ])
 })
 
-test("funções: arquivar a que ninguém tem", async () => {
+test("função: permissões ligam-se umas às outras e confirmam-se", async () => {
+  askFirst = true
   await openPage("Funções", "Funções")
-  await userEvent.click(await screen.findByRole("link", { name: "Livre" }))
-  await userEvent.click(await screen.findByRole("button", { name: "Arquivar" }))
-  const dialog = within(await screen.findByRole("dialog"))
-  await userEvent.click(dialog.getByRole("button", { name: "Arquivar" }))
-  await waitFor(() => expect(sent("archive_role")).toEqual([{ p_role: "r2" }]))
+  await userEvent.click(await screen.findByRole("link", { name: "Sala" }))
+  await userEvent.click(await screen.findByRole("tab", { name: "Permissões" }))
+  const on = (name: string) =>
+    screen.getByRole("switch", { name }).getAttribute("aria-checked")
+  expect(screen.queryByRole("switch", { name: /administradores/ })).toBeNull()
+  await userEvent.click(
+    screen.getByRole("switch", { name: "Importar pessoas" })
+  )
+  expect(on("Adicionar pessoas")).toBe("true")
+  await userEvent.click(
+    screen.getByRole("switch", { name: "Ver dados pessoais" })
+  )
+  expect(on("Editar dados pessoais")).toBe("false")
+  await userEvent.click(screen.getByRole("tab", { name: "Visibilidade" }))
+  await userEvent.click(screen.getByRole("tab", { name: "Permissões" }))
+  await userEvent.click(
+    screen.getByRole("button", { name: "Guardar alterações" })
+  )
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Confirmar" })
+  )
+  await waitFor(() => expect(sent("change_access")).toHaveLength(2))
+  expect(sent("change_access")[1]).toEqual({
+    p_company: "c1",
+    p_change: {
+      type: "permissions",
+      role: "r1",
+      grants: { add_employees: "on", import_employees: "on" },
+    },
+    p_confirm: "abc",
+  })
 })
 
-test.each(["people", "person", "roles", "role", "access"])(
+test("função: o Administrator não se edita", async () => {
+  await openPage("Funções", "Funções")
+  await userEvent.click(
+    await screen.findByRole("link", { name: "Administrator" })
+  )
+  await userEvent.click(await screen.findByRole("tab", { name: "Permissões" }))
+  expect(
+    screen.getAllByRole<HTMLButtonElement>("switch").every((s) => s.disabled)
+  ).toBe(true)
+  expect(
+    screen.queryByRole("button", { name: "Guardar alterações" })
+  ).toBeNull()
+})
+
+test("função: juntar pessoas, mudar de função e escolher quem vê", async () => {
+  await openPage("Funções", "Funções")
+  await userEvent.click(await screen.findByRole("link", { name: "Sala" }))
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Juntar pessoas" })
+  )
+  // never me
+  expect(screen.queryByRole("checkbox", { name: "Ana" })).toBeNull()
+  await userEvent.click(
+    await screen.findByRole("checkbox", { name: "Escolher todas" })
+  )
+  await userEvent.click(screen.getByRole("button", { name: "Juntar (1)" }))
+  await waitFor(() => expect(sent("change_access")).toHaveLength(1))
+  await menu("Ações: Rui")
+  await choose("Mudar para outra função")
+  await pick("Função", "Administrator")
+  await save()
+  await waitFor(() => expect(sent("change_access")).toHaveLength(2))
+  await userEvent.click(screen.getByRole("tab", { name: "Visibilidade" }))
+  await userEvent.click(screen.getByRole("radio", { name: "Grupo dinâmico" }))
+  const saveAll = () =>
+    userEvent.click(screen.getByRole("button", { name: "Guardar alterações" }))
+  await saveAll()
+  await screen.findByText("Escolhe pelo menos um.")
+  await userEvent.click(screen.getByRole("checkbox", { name: "Employee" }))
+  await saveAll()
+  await waitFor(() => expect(sent("change_access")).toHaveLength(3))
+  expect(sent("change_access").map((c) => c.p_change)).toEqual([
+    { type: "move", role: "r1", members: ["m1"] },
+    { type: "move", role: "r0", members: ["m2"] },
+    { type: "visibility", role: "r1", visibility: "roles", seen: ["r3"] },
+  ])
+})
+
+test("histórico: quem mudou o quê, com filtros e o antes e depois", async () => {
+  await openPage("Funções", "Funções")
+  await userEvent.click(await screen.findByRole("link", { name: "Histórico" }))
+  await screen.findByText("Função editada: Sala")
+  await userEvent.click(screen.getByRole("button", { name: "Ver detalhes" }))
+  const dialog = within(await screen.findByRole("dialog"))
+  dialog.getByText("Dar saída a pessoas: Desligado")
+  dialog.getByText("Dar saída a pessoas: Das suas lojas")
+  await userEvent.keyboard("{Escape}")
+  await pick("Pessoa", "Rui")
+  await waitFor(() =>
+    expect(sent("access_history").at(-1)).toMatchObject({ p_member: "m2" })
+  )
+})
+
+test.each(["people", "person", "roles", "role", "access-history", "access"])(
   "quem não gere pessoas não abre /%s",
   async (address) => {
     await signInByEmail()

@@ -19,6 +19,8 @@ export type Access = {
   is_admin: boolean
   role_name: string | null
   areas: Record<string, Level>
+  /** Are there other people this person may see? */
+  sees_people: boolean
 }
 
 type State =

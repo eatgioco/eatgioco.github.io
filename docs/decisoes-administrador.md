@@ -5,8 +5,7 @@
 ## Onde estamos
 
 - **Parte A (funções e acessos): construída e no ar** (`/app/people`, `/app/person?id=`, `/app/roles`, `/app/role?id=`). As páginas Accounts e Access saíram; os ficheiros estão em `_apagar/web-acessos/`.
-- **A parte A vai mudar** para a combinação de permissões abaixo (substitui o pedido que era só da Factorial). A proposta foi feita ao Manel e **ESPERA O SIM DELE: ainda não construir**.
-- Depois do sim: construir as permissões, mostrar o ecrã e esperar pelo sim. **Só depois** descrever os ecrãs da parte B.
+- **Permissões (a combinação abaixo): o Manel disse que sim a 11/12/2026** e foram construídas. Falta ele ver o ecrã e dizer que sim. **Só depois** descrever os ecrãs da parte B, comparando vários softwares.
 - Cópias de segurança: o agendamento voltou a correr sozinho a 11/12; a cópia diária à mão parou.
 
 ## Regras de trabalho
@@ -32,7 +31,7 @@
 - **Adaptações aceites:** só se apaga uma função sem ninguém, e fica guardada; cada pessoa está numa só função, com "Move to another group" em Employees; a empresa nunca fica sem administrador; as outras áreas só abrem a administradores até serem construídas.
 - **A lista People e a página da pessoa ficam como estão.**
 
-### Proposto por nós, à espera do sim
+### Proposto por nós, aceite a 11/12/2026
 1. Permissões de origem. Employee: ver os próprios dados. Supervisor: vê quem trabalha nas suas lojas, dados pessoais só os seus. Store Manager: nas suas lojas, adicionar, ver e editar dados pessoais, mudar o email, ver antigos e dar saída; não importa, não exporta, não edita em massa.
 2. Visibility ganha "Only themselves" (a Factorial não a tem e o Employee precisa). O âmbito de uma permissão nunca passa de quem a função vê.
 3. "Can add or remove admins" e editar funções: só o Administrator, como na Personio; não aparece nas outras funções.
@@ -42,7 +41,7 @@
 7. Owner, Manager e Staff (vazios) saem da lista e ficam guardados. Todos os administradores podem fazer e tirar outros (sai `can_grant_admin`).
 
 ### Fontes
-Lido: rippling.com/products/it/platform/permissions · bamboohr.com/product-updates/access-level-history · ajuda da Factorial e da Toast. Só por resumo da pesquisa (as páginas recusam leitura automática): ajuda da Deputy (artigos 4658199944847, 12348480901647, 4788507735183) e da Personio (29339334542109, 115005971085, 35246604125853). Por confirmar: as colunas de contagem na Personio; na Deputy, a função de origem de quem entra.
+Lido: rippling.com/products/it/platform/permissions · bamboohr.com/product-updates/access-level-history · ajuda da Factorial e da Toast. Só por resumo da pesquisa (as páginas recusam leitura automática): ajuda da Deputy (artigos 4658199944847, 12348480901647, 4788507735183) e da Personio (29339334542109, 115005971085, 35246604125853). As colunas de contagem na Personio: o Manel confirmou-as na ajuda deles. Por confirmar: na Deputy, a função de origem de quem entra.
 
 ## Já decidido e construído na parte A (mantém-se)
 

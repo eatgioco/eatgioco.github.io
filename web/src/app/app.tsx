@@ -1,12 +1,13 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router"
 
 import { AccessProvider } from "@/app/access"
-import { AreaOnly, SignedIn } from "@/app/layout"
+import { Only, SignedIn } from "@/app/layout"
 import { BASE_PATH } from "@/config/app"
 import oldRoutes from "@/config/old-routes.json"
 import routes from "@/config/routes.json"
 import { t, useLanguage } from "@/i18n"
 import { isConfigured } from "@/lib/supabase"
+import { AccessHistoryPage } from "@/pages/access-history"
 import { ContactsPage } from "@/pages/contacts"
 import { PasswordPage } from "@/pages/password"
 import { PeoplePage } from "@/pages/people"
@@ -41,9 +42,15 @@ function Pages() {
         ))}
         <Route element={<SignedIn />}>
           <Route path={routes.contacts} element={<ContactsPage />} />
-          <Route element={<AreaOnly area="people" />}>
+          <Route element={<Only to={(a) => a.is_admin} />}>
             <Route path={routes.roles} element={<RolesPage />} />
             <Route path={routes.role} element={<RolePage />} />
+            <Route
+              path={routes.accessHistory}
+              element={<AccessHistoryPage />}
+            />
+          </Route>
+          <Route element={<Only to={(a) => a.sees_people} />}>
             <Route path={routes.people} element={<PeoplePage />} />
             <Route path={routes.person} element={<PersonPage />} />
           </Route>
