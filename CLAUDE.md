@@ -2023,6 +2023,8 @@ Publicado em `backhouse-os.pages.dev/app/` (a Cloudflare corre `scripts/monta-si
   `config/old-routes.json` (só `palavra-passe` fica, por estar registada no Supabase).
 - **Página de administrador**: estrutura do Shadcn Admin (menu ao lado), só para o papel `admin`; as funções da base
   de dados confirmam-no com `gioco.must_be_admin()`. Uma conta é uma linha de `members`; desativar é `active=false`.
+- **Página de administrador: ler SEMPRE `docs/decisoes-administrador.md` antes de continuar** (também depois de a conversa
+  compactar) e atualizá-lo a cada decisão do Manel.
 - **Funções e acessos**: `roles` + `permissions` (nível por área, da função ou exceção da pessoa) + `member_stores`.
   `members.role` é só `admin`|`member`; a função está em `role_id`. Só se gravam por `save_role`, `save_access`,
   `set_admin`, `archive_role` (ninguém dá o que não tem). Quem entra com PIN tem uma conta própria (`pin_user_id`) e
