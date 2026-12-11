@@ -5,7 +5,8 @@
 ## Onde estamos
 
 - **Parte A (funções e acessos): construída e no ar** (`/app/people`, `/app/person?id=`, `/app/roles`, `/app/role?id=`). As páginas Accounts e Access saíram; os ficheiros estão em `_apagar/web-acessos/`.
-- **Permissões (a combinação abaixo): o Manel disse que sim a 11/12/2026** e foram construídas. Falta ele ver o ecrã e dizer que sim. **Só depois** descrever os ecrãs da parte B, comparando vários softwares.
+- **Permissões: construídas e APROVADAS pelo Manel** (11/12/2026). O botão "Juntar pessoas" de cada função só aparece quando há alguém para juntar.
+- **Parte B: proposta feita ao Manel, ESPERA O SIM DELE** (ver "Proposta da parte B"). Ainda não construir.
 - Cópias de segurança: o agendamento voltou a correr sozinho a 11/12; a cópia diária à mão parou.
 
 ## Regras de trabalho
@@ -81,6 +82,14 @@ Saem da caixa partilhada **os@eatgioco.com**, com o remetente **"GIOCO"** (subst
 - O convite expira (7 dias, alterável); a lista mostra quando foi enviado e quando expira, com botão para reenviar. Aviso **"Falha no envio do convite"**. Quem só tem telefone recebe um link para enviar por WhatsApp.
 - **PIN gerado automaticamente**; a pessoa vê-o uma vez e pode mudá-lo. Quem não tem email entra só com PIN, sem áreas sensíveis.
 - Recuperação de palavra-passe e PIN (acima).
+
+### Proposta da parte B (11/12/2026, à espera do sim)
+1. **People:** botão Add person; estado com "Invited · expires…" ou "Invite failed"; escolher várias pessoas e Send invites (Factorial); ⋮ com Resend invite. Colunas iguais.
+2. **Add person:** Employee ou External user; Copy access from (Oracle); nome, email e/ou telefone, função, lojas, exceções; interruptor Send invite (Factorial, Connecteam).
+3. **Página da pessoa:** contactos (com a permissão respetiva) e o convite: enviado, expira, Resend, Copy link, Send by WhatsApp, Cancel invite (Deputy, 7shifts).
+4. **Aceitar o convite:** email → escolhe a palavra-passe e vê o PIN uma vez; só telefone → vê o PIN uma vez. O PIN nasce nesse momento, não fica escrito em lado nenhum.
+5. **Forgot PIN** na entrada (Deputy): por email; sem email, o responsável abre a pessoa e envia um link por WhatsApp ou gera um PIN.
+6. Quem só tem a permissão de adicionar só dá funções até à sua e as suas lojas. Validade do convite: 7 dias (Deputy), alterável num menu de People. WhatsApp: abre a conversa já escrita, quem envia é a pessoa. Importar, exportar e edição em massa ficam para a parte D.
 
 **C. Controlo**
 - Desativar na hora (sai de todos os aparelhos), obrigar a escolher palavra-passe nova, gerar PIN novo, mudar função, lojas, acessos e email.
