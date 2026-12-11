@@ -1,3 +1,4 @@
+import { keepContractTypes, type ContractType } from "@/lib/contracts"
 import { useCallback } from "react"
 
 import type { TextKey } from "@/i18n"
@@ -82,6 +83,7 @@ export type Overview = {
   all_stores: boolean
   can_bulk: boolean
   custom_fields: CustomField[]
+  contract_types: ContractType[]
   views: PeopleView[]
   catalog: Permission[]
   stores: { id: string; name: string }[]
@@ -98,6 +100,7 @@ export function useOverview(company: string) {
         p_company: company,
       })
       if (error) throw error
+      keepContractTypes((data as Overview).contract_types)
       return data as Overview
     }, [company])
   )
@@ -183,6 +186,9 @@ const REFUSALS: Record<string, TextKey> = {
   more_than_you: "error.forbidden",
   invalid_title: "fields.needsTitle",
   title_taken: "fields.titleTaken",
+  invalid_contract_name: "contracts.needsName",
+  contract_name_taken: "contracts.nameTaken",
+  invalid_contract_type: "contracts.invalid",
   needs_options: "fields.needsOptions",
   invalid_start: "add.invalidStart",
   invalid_nif: "add.invalidNif",

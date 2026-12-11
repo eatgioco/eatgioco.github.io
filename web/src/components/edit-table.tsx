@@ -1,3 +1,8 @@
+import {
+  contractOptions,
+  keepContractTypes,
+  type ContractType,
+} from "@/lib/contracts"
 import { ArrowDownUp, Columns3, ListFilter } from "lucide-react"
 import { useCallback, useState } from "react"
 
@@ -37,7 +42,6 @@ import {
 } from "@/lib/permissions"
 import {
   ALL_STORES,
-  CONTRACTS,
   canChange,
   customFields,
   fieldName,
@@ -89,7 +93,13 @@ export function EditTable({
         p_members: list.split(","),
       })
       if (error) throw error
-      return data as { custom_fields: CustomField[]; people: Person[] }
+      const d = data as {
+        custom_fields: CustomField[]
+        contract_types: ContractType[]
+        people: Person[]
+      }
+      keepContractTypes(d.contract_types)
+      return d
     }, [company, list])
   )
   const [edits, setEdits] = useState<Record<string, Record<string, string>>>({})
@@ -479,11 +489,7 @@ function read(
     return ids.every((id) => id) ? storeIds(ids.join(",")).join(",") : undefined
   }
   if (!v) return ""
-  if (f.kind === "contract")
-    return find(
-      CONTRACTS.map((c) => ({ id: c, name: t(`contract.${c}` as TextKey) })),
-      v
-    )
+  if (f.kind === "contract") return find(contractOptions(), v)
   if (f.custom?.type === "choice")
     return f.custom.options.find((o) => normalize(o) === normalize(v))
   if (f.kind === "date" || f.custom?.type === "date") {

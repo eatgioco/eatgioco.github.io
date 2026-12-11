@@ -136,7 +136,7 @@ try {
   // Tabelas que só se tocam por funções (nem o administrador as lê pela API).
   const SO_FUNCOES = ['store_pins'];
   // Só se alteram pelas funções (save_role, save_access…).
-  const SO_LEITURA = ['permissions', 'roles', 'member_stores', 'grants', 'role_sees', 'custom_fields', 'custom_values', 'handed_items', 'people_views', 'member_details', 'person_notes'];
+  const SO_LEITURA = ['permissions', 'roles', 'member_stores', 'grants', 'role_sees', 'custom_fields', 'custom_values', 'handed_items', 'people_views', 'member_details', 'person_notes', 'contract_types'];
   const comDados = tabelas.filter((t) => semeado.A[t.tabela] && !SO_FUNCOES.includes(t.tabela));
 
   // ================================================================ 1
@@ -698,6 +698,22 @@ try {
       verifica(!(await grava([{ member: mAna, fields: { address: 'Rua' } }, { member: mFora, fields: { address: 'Rua' } }], true)).ok && (await pag(mAna)).linhas[0].p.fields.address === '', '[tabela] ou grava tudo ou não grava nada');
       verifica((await um(mAna, { address: 'Rua' }, true)).linhas[0]?.r.saved, '[tabela] grava');
     });
+    // Tipos de contrato: três de origem; o administrador acrescenta outros.
+    const tipoB = (await q(`insert into contract_types (company_id, name) values ($1, 'Outra empresa') returning id`, [E.B])).rows[0].id;
+    await como('adminA', async () => {
+      const tipo = (await tenta(`select save_contract_type($1, null, ' Estágio  profissional ') as id`, [E.A])).linhas[0]?.id;
+      verifica(!!tipo && !(await tenta(`select save_contract_type($1, null, 'estágio profissional')`, [E.A])).ok && !(await tenta(`select save_contract_type($1, null, ' ')`, [E.A])).ok, '[contratos] o administrador acrescenta um tipo, sem repetidos nem vazios');
+      verifica((await tenta('select save_contract_type($1, $2, $3)', [E.A, tipo, 'Estágio'])).ok && !(await tenta('select save_contract_type($1, $2, $3)', [E.A, tipoB, 'Meu'])).ok, '[contratos] muda o nome; não o de outra empresa');
+      const ov = (await tenta('select access_overview($1) as o', [E.A])).linhas[0].o;
+      verifica(ov.contract_types.some((c) => c.id === tipo && c.name === 'Estágio') && (await pag(mAna)).linhas[0].p.contract_types.some((c) => c.id === tipo), '[contratos] a lista chega à app');
+    });
+    const tipo = (await q(`insert into contract_types (company_id, name) values ($1, 'Estágio') returning id`, [E.A])).rows[0].id;
+    await como('gestor', async () => {
+      verifica(!(await tenta(`select save_contract_type($1, null, 'X')`, [E.A])).ok, '[contratos] só o administrador acrescenta tipos');
+      verifica((await um(mAna, { contract_type: tipo })).linhas[0]?.r.saved && (await pag(mAna)).linhas[0].p.fields.contract_type === tipo, '[contratos] um tipo da empresa grava');
+      for (const v of ['internship', tipoB, '00000000-0000-0000-0000-000000000000', 'x']) verifica(!(await um(mAna, { contract_type: v })).ok, `[contratos] recusa ${v === tipoB ? 'um tipo de outra empresa' : v}`);
+    });
+    for (const papel of ['anon', 'staffA', 'adminB', 'pin']) await como(papel, async () => verifica(!(await tenta(`select save_contract_type($1, null, 'X')`, [E.A])).ok, `[contratos] ${papel} não acrescenta tipos`));
     await q(`update grants set voided_at = now() where role_id = $1 and permission in ('edit_in_bulk', 'notes', 'record_items')`, [rGestor]);
     await como('gestor', async () => {
       verifica(!(await um(mAna, { address: 'Rua' }, true)).ok && (await um(mAna, { address: 'Rua' })).ok, '[tabela] sem a permissão, não');

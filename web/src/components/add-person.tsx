@@ -126,15 +126,17 @@ export function AddPerson({
     (m) => !m.external && !m.is_admin && roles.some((r) => r.id === m.role_id)
   )
 
-  // The invitation goes where there is a contact.
+  // The invitation goes where there is a contact; with none, not yet.
   const possible = (w: Way) =>
     w === "none" || !!(w === "email" ? form.email : form.phone).trim()
   const way: Way =
     picked && possible(picked)
       ? picked
-      : possible("email") || !possible("whatsapp")
+      : possible("email")
         ? "email"
-        : "whatsapp"
+        : possible("whatsapp")
+          ? "whatsapp"
+          : "none"
 
   // Only what differs from the role, and is possible in it.
   const ofRole = (key: string): Value => role?.grants?.[key] ?? ""

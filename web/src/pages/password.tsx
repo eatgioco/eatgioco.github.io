@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Field,
-  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -118,9 +117,6 @@ export function PasswordForm({
             value={first}
             onChange={(e) => setFirst(e.target.value)}
           />
-          <FieldDescription>
-            {t("password.hint", { min: MIN })}
-          </FieldDescription>
         </Field>
         <Field>
           <FieldLabel htmlFor="repeat">{t("password.repeat")}</FieldLabel>

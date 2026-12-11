@@ -781,6 +781,32 @@ test("adicionar pessoa: secções, cópia, obrigatórios e convite", async () =>
   ])
 })
 
+test("adicionar pessoa: o acesso segue o contacto, e muda-se à mão", async () => {
+  await openPage()
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Adicionar pessoa" })
+  )
+  const d = within(await screen.findByRole("dialog"))
+  const at = (name: string) =>
+    d.getByRole<HTMLButtonElement>("button", { name })
+  const on = (name: string) => at(name).getAttribute("aria-pressed")
+  d.getByRole("button", { name: "Adicionar pessoa" })
+  await userEvent.type(d.getByLabelText("Email"), "a@b.pt")
+  d.getByRole("button", { name: "Adicionar e convidar" })
+  await userEvent.click(at("Acesso"))
+  expect(on("Convite por email")).toBe("true")
+  await userEvent.click(at("Informação geral"))
+  await userEvent.clear(d.getByLabelText("Email"))
+  await userEvent.type(
+    d.getByLabelText("Telefone (se não tiver email)"),
+    "912345678"
+  )
+  await userEvent.click(at("Acesso"))
+  expect(on("Link por WhatsApp")).toBe("true")
+  await userEvent.click(at("Não convidar ainda"))
+  d.getByRole("button", { name: "Adicionar pessoa" })
+})
+
 test("campos personalizados: criar e editar", async () => {
   role = "admin"
   await signInByEmail()

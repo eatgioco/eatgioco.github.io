@@ -8,8 +8,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { t, type TextKey } from "@/i18n"
-import { CONTRACTS, numberText, type PersonField } from "@/lib/person"
+import { t } from "@/i18n"
+import { contractOptions } from "@/lib/contracts"
+import { numberText, type PersonField } from "@/lib/person"
 
 export type Named = { id: string; name: string }
 
@@ -52,7 +53,7 @@ export function FieldInput({
     f.kind === "role"
       ? roles
       : f.kind === "contract"
-        ? CONTRACTS.map((c) => ({ id: c, name: t(`contract.${c}` as TextKey) }))
+        ? contractOptions()
         : f.custom?.type === "choice"
           ? f.custom.options.map((o) => ({ id: o, name: o }))
           : undefined

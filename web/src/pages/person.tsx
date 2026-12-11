@@ -301,6 +301,10 @@ function Details({
   const roles = (org?.roles ?? []).filter(
     (r) => r.key !== ADMINISTRATOR || (p.status === "active" && !p.only_pin)
   )
+  // Changed in the ⋯ menu; here it is only seen.
+  const exceptions = Object.keys(
+    org?.members.find((m) => m.id === p.id)?.exceptions ?? {}
+  ).length
   return (
     <aside className="flex flex-col gap-4 rounded-lg border p-4 lg:w-80">
       <h2 className="text-xs font-medium text-muted-foreground uppercase">
@@ -335,6 +339,14 @@ function Details({
         }
       />
       <EditField p={p} f={field("start")} reload={reload} />
+      {exceptions > 0 && (
+        <div className="flex flex-col gap-1">
+          <span className="text-muted-foreground">
+            {t("person.exceptions")}
+          </span>
+          <span className="flex min-h-8 items-center">{exceptions}</span>
+        </div>
+      )}
     </aside>
   )
 }
@@ -706,7 +718,8 @@ function Row({
     <li className="flex flex-wrap items-center gap-4 py-4">
       <span className="w-40 font-medium">{t(label)}</span>
       <span className="flex-1 text-muted-foreground">{value}</span>
-      {children}
+      {/* Every button of the list: same width, in one column. */}
+      <div className="w-52 *:w-full">{children}</div>
     </li>
   )
 }

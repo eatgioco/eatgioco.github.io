@@ -104,47 +104,30 @@ Substituem o que acima disser o contrário. Dos desenhos combinados só contam a
 
 **Campos personalizados (base: Factorial):** página Custom fields (Title, Type, Required, ⋯); janela com Title, Field type (Text, Long text, Date, Number, Single choice), Options (só em Single choice), Required e "Create custom field". Aparecem no Add person e na página da pessoa (isto só no passo 3). Só o Administrador os cria e edita.
 
-**Como ficou (a confirmar pelo Manel):** quem não é administrador só adiciona pessoas com acessos iguais ou menores do que os seus, nas suas lojas; Administrator não se dá no Add person; exceções copiadas só por administradores; convite de 7 dias, mudado no ⋮ (1 a 60); o PIN nasce ao aceitar e vê-se uma vez; um email que já tem conta só aceita entrando com a sua palavra-passe; o tipo de um campo não muda depois de criado.
+**Confirmado pelo Manel (11/12/2026):** a linha da própria pessoa não tem ⋯ (ninguém muda os seus próprios acessos nem se desativa a si próprio); cada pessoa chega à sua página pelo menu do seu nome, em "My page"; quem não tem permissão para um separador não o vê; as exceções de cada pessoa mudam-se no ⋯, em "Exceptions". Também ficou assim: tornar alguém administrador é mudar a função para Administrator; o email com que se entra é mudado por quem tem a permissão, nunca o da própria pessoa; o convite antigo deixa de valer quando muda o email; NIF (9 dígitos), NISS (11) e IBAN são validados.
 
-**Ainda por fazer na parte B:** página da pessoa (passo 3), utilizadores externos, recuperar palavra-passe e PIN.
+**Correções e acrescentos (11/12/2026):**
+- **Botões numa lista: todos com a mesma largura e alinhados** (regra para todo o OS). Na página da pessoa, "Login and security" e "Password and PIN" usam a mesma linha (`Row` em `person.tsx`), com a coluna dos botões de largura fixa.
+- **Add person, Access e botão final:** sem email nem telefone, fica "Don't invite yet" e o botão diz "Add person"; com email passa sozinho a "Email invitation"; só com telefone, a "WhatsApp link"; nos dois o botão diz "Add and invite". A escolha muda-se sempre à mão (e a escolha à mão fica).
+- **Página da pessoa:** na coluna "Details", uma linha "Exceptions: N" quando a pessoa tem exceções aos acessos da função. Só se vê; muda-se no ⋯.
+- **Tipos de contrato (base: Factorial):** três de origem — Permanent, Fixed term, Uncertain term (sem termo, a termo certo, a termo incerto). O administrador acrescenta outros numa lista "Contract types" no menu de administrador, ao lado de "Custom fields", com o botão "Add contract type". Saíram Internship e Service provider (ninguém os tinha).
+- **Add custom field:** por baixo dos campos, "Preview": o campo tal como vai aparecer na ficha da pessoa, que muda enquanto se escreve.
+- **Nada de textos de ajuda ou explicação por baixo de campos ou botões** (regra para todo o OS). Saíram a linha dos tipos por baixo do seletor de tipo e a da palavra-passe ("pelo menos N caracteres": o erro continua a dizê-lo quando falha).
 
-### Parte B: correções e passo 3 (decisões do Manel, 11/12/2026)
+**Documentos das pessoas — decisão final:** um único site do SharePoint, **"Backhouse OS"**, com tudo o que é do OS: "People" (documentos das pessoas, que o OS arruma por pessoa), "Invoices" (quando fizermos as faturas) e "Project" (o nosso material de trabalho). Nada de site só para os documentos nem pasta no OneDrive do Manel. O programa do OS, **"Backhouse OS Files"**, só tem acesso a esse site (`Sites.Selected`, como nas cópias de segurança no "GIOCO Copias"). Passos para o Manel em `docs/sharepoint-backhouse-os.md`. **Nada se liga antes do sim do Manel.** Depois de o site existir, copia-se para lá a pasta do OneDrive "Backhouse OS › Project" (sem apagar a original; quem apaga é o Manel). Até lá, "Upload" fica inativo. Os desenhos aprovados estão no OneDrive em "Backhouse OS › Project › Approved mockups".
 
-Os **15 desenhos aprovados** (OneDrive, "Backhouse OS - desenhos aprovados 11-12", só leitura) são a especificação: organização, títulos, números, subtítulos, campos, controlos, ordem, botões e tamanho das janelas. Cores e letras continuam as de base do shadcn/ui. Se algo nos desenhos não for possível ou não fizer sentido, perguntar antes de mudar. Substitui o que acima disser o contrário.
+### Regra daqui para a frente (Manel, 11/12/2026)
 
-**Add person (desenhos 03a a 03e):** título "Add person" no topo da coluna das secções; secções numeradas, cada uma com título e subtítulo ("Required to create the person"; as outras "Optional"; Access: "How the person gets into the OS"); "Copy from another person" sempre em General information (preenche função, lojas e acessos, que se podem mudar); "Phone (if no email)" sem asterisco; Stores numa caixa com etiquetas, como Role; janela mais larga e arejada, sempre do mesmo tamanho. **Os campos de HR details e Agreement fazem-se já** (não na parte D): HR details = ID number, NIF, NISS, IBAN, Address, Emergency contact (aparecem com "Me, now"); Agreement = Contract type, Weekly hours, Gross pay, Meal allowance. Com "The person, when accepting", a pessoa preenche a ficha de RH na página do convite.
+As imagens que o Manel dá mostram **o que existe, onde fica e por que ordem**. As peças são as de base do shadcn/ui; o design decide-o o Manel mais tarde. **Quando o Manel decide como uma coisa funciona ou está arrumada, usa-se sempre a mesma peça para essa coisa, em todos os ecrãs**, e a decisão fica registada aqui. Tudo o que é do produto é em inglês (ecrãs, código, pastas, ficheiros e nomes), com tradução portuguesa nos textos do ecrã.
 
-**Lista (02a, 02b):** pesquisa é um ícone que abre a caixa; People e Roles são separadores sublinhados; sai "Validade do convite" do ⋮ (o convite dura **7 dias fixos**); o ⋮ não aparece enquanto não tiver nada. As datas do convite ficam por baixo do estado; quem saiu (Deactivated) não aparece na lista normal.
-
-**Regras confirmadas:** quem não é administrador só dá acessos iguais ou menores do que os seus, e só nas suas lojas; a função Administrator não se dá no Add person, só depois na página da pessoa; o tipo de um campo personalizado não muda depois de criado.
-
-**Edição em massa (base: Factorial "Bulk Edit"; menu: Personio e Deputy; desenhos 02a, 02b, 04):** ao escolher pessoas, barra por cima da tabela com "N selected", "Edit in table", menu "Actions" e "Clear". Actions: Send invitation, Resend invitation, Change role, Add to store, Export selected e, separado no fim, Deactivate (inativo até à parte C). "Edit in table" abre uma grelha tipo Excel: Filter, Sort e Columns; colar de outra folha de cálculo; arrastar um valor para as células de baixo; células mudadas em destaque até gravar; "Cancel" e "Save changes"; a coluna Employee é só de leitura. Columns agrupadas pelas secções do Add person (General, HR details, Agreement, Custom fields), só com campos que existem. **Sem "Find and replace".**
-
-**Página de cada pessoa (base: Factorial; comparados Personio, Deputy, 7shifts e BambooHR; desenhos 06a a 06e e 07):**
-- Topo: "Organization › Nome ▾" (salta para outra pessoa) e, à direita, setas anterior/seguinte com "3/12".
-- Cabeçalho: iniciais, nome, "função · lojas"; à direita "Enter as this person" (Personio) e ⋯ com as mesmas ações do ⋯ da lista.
-- Se não aceitou o convite: aviso com a data do último envio, a data em que expira e "Resend invitation".
-- Separadores, por esta ordem: Overview, HR details, Agreement, Documents, Items handed over, Login and security (7shifts), Notes (Deputy). "Custom fields" só com pelo menos um campo. Todos aparecem, mesmo vazios.
-- Overview vazio por agora (monta-se mais tarde com o Manel; sem cartões).
-- Coluna "Details" à direita: email (com copiar), telefone, função, lojas, data de entrada.
-- Editar (Factorial): lápis em cada campo → editável com "Cancel" e "Save"; o lápis só aparece a quem pode mudar esse campo.
-- Documents: "Upload" e lista com data. Os ficheiros ficam no **SharePoint** e abrem dentro do OS pelo Worker. **Antes de criar ou ligar qualquer coisa, propor ao Manel a pasta e a permissão mínima do programa e esperar pelo sim** (ainda sem resposta: Upload inativo).
-- Items handed over: "Add item"; cada item com a data de entrega e "Mark as returned"; devolvido mostra "Returned" e a data.
-- Login and security: Change email, Resend invitation, Force new password, Generate new PIN, Sign out everywhere, Deactivate. Enter as this person, Force new password, Sign out everywhere e Deactivate aparecem já, inativos, até à parte C.
-- Notes: "Add note" e lista com autor e data.
-- **Na própria página:** tudo sobre si, exceto Notes e os controlos da conta; muda os seus dados de HR details (Factorial); o resto só quem gere; em vez de Login and security, só muda a sua palavra-passe e o seu PIN.
-
-**Permissões novas (base: Factorial e Personio), na página de funções:** ver e carregar documentos; ver e escrever notas; registar itens entregues; editar em tabela (já existia como "Edit employees in bulk"). Administrator: tudo. Employee: só os seus documentos e os seus itens, e não vê notas. Supervisor e Store Manager: começam desligados.
-
-**Como ficou (a confirmar pelo Manel):**
-- O ⋯ não aparece na linha da própria pessoa: ninguém muda os seus próprios acessos (nem se desativa a si próprio).
-- As exceções de cada pessoa passaram para o ⋯ (lista e página), como "Exceptions"; tornar alguém administrador é mudar a função para Administrator (lápis da função na página, ou Change role).
-- Tipos de contrato: Permanent, Fixed term, Uncertain term, Internship, Service provider (sem termo, termo certo, termo incerto, estágio, prestação de serviços).
-- Os separadores que a pessoa não tem permissão para ver não aparecem (ex.: Notes para quem não tem a permissão; HR details para quem não vê dados pessoais).
-- O email com que se entra é mudado por quem tem a permissão, nunca o da própria pessoa (um erro deixava-a sem entrar).
-- Cada pessoa chega à sua página pelo menu do seu nome ("My page").
-- O convite antigo deixa de valer quando muda o email (ou o telefone, se não tiver email).
-- NIF (9 dígitos), NISS (11) e IBAN (com dígito de controlo) são validados.
+Peças já decididas (usar sempre estas):
+- Lista com um botão por linha: `Row` (largura fixa da coluna dos botões).
+- Campo que se edita no sítio: lápis → campo com "Cancel" e "Save" (`EditField`).
+- Escolha entre poucas opções: botões lado a lado ou empilhados com ícone (`Choice`).
+- Lojas: caixa com etiquetas (`StoresInput`).
+- Menu de ações de uma linha ou pessoa: ⋯ (`PersonMenu`).
+- Separadores: sublinhados (`Tabs variant="line"`).
+- Lista de configuração do administrador: título, botão "Add …" à direita, tabela (Custom fields, Contract types).
 
 **C. Controlo**
 - Desativar na hora (sai de todos os aparelhos), obrigar a escolher palavra-passe nova, gerar PIN novo, mudar função, lojas, acessos e email.

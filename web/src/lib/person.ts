@@ -1,6 +1,11 @@
 import { useCallback } from "react"
 
 import { locale, t, type TextKey } from "@/i18n"
+import {
+  contractOptions,
+  keepContractTypes,
+  type ContractType,
+} from "@/lib/contracts"
 import type { CustomField, Status } from "@/lib/permissions"
 import { supabase } from "@/lib/supabase"
 import { useLoad } from "@/lib/use-load"
@@ -43,6 +48,7 @@ export type PersonPageData = Person & {
   by_pin: boolean
   has_pin: boolean
   custom_fields: CustomField[]
+  contract_types: ContractType[]
   items:
     | { id: string; name: string; handed: string; returned: string | null }[]
     | null
@@ -57,18 +63,11 @@ export function usePerson(company: string, id: string | null) {
         p_member: id,
       })
       if (error) throw error
+      keepContractTypes((data as PersonPageData).contract_types)
       return data as PersonPageData
     }, [company, id])
   )
 }
-
-export const CONTRACTS = [
-  "permanent",
-  "fixed_term",
-  "uncertain_term",
-  "internship",
-  "service_provider",
-] as const
 
 export type Kind =
   | "text"
@@ -197,7 +196,7 @@ export function shown(
       : storeIds(v)
           .map((id) => nameOf(names.stores, id))
           .join(", ")
-  if (f.kind === "contract") return t(`contract.${v}` as TextKey)
+  if (f.kind === "contract") return nameOf(contractOptions(), v)
   if (f.kind === "date" || f.custom?.type === "date") return dateText(v)
   if (f.kind === "money")
     return Number(v).toLocaleString(locale(), {

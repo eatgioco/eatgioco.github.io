@@ -2,6 +2,7 @@ import { MoreHorizontal, Plus, X } from "lucide-react"
 import { useState } from "react"
 
 import { useAccess } from "@/app/access"
+import { FieldInput } from "@/components/field-input"
 import { LoadFailed, Loading } from "@/components/status"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -18,12 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from "@/components/ui/field"
+import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -48,6 +44,7 @@ import {
   useOverview,
   type CustomField,
 } from "@/lib/permissions"
+import { customFields } from "@/lib/person"
 import { supabase } from "@/lib/supabase"
 
 export function CustomFieldsPage() {
@@ -210,9 +207,6 @@ function FieldDialog({
                 ))}
               </SelectContent>
             </Select>
-            <FieldDescription>
-              {FIELD_TYPES.map((x) => t(`fields.type.${x}`)).join(" · ")}
-            </FieldDescription>
           </Field>
           {type === "choice" && (
             <Field>
@@ -262,6 +256,18 @@ function FieldDialog({
               onCheckedChange={setRequired}
             />
           </Field>
+          <Preview
+            field={{
+              id: "preview",
+              title: title.trim(),
+              type,
+              required,
+              options:
+                option.trim() && !options.includes(option.trim())
+                  ? [...options, option.trim()]
+                  : options,
+            }}
+          />
           {error && <FieldError>{t(error)}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
@@ -276,5 +282,34 @@ function FieldDialog({
         </form>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** How the field will look on the person's page; changes while typing. */
+function Preview({ field }: { field: CustomField }) {
+  const [value, setValue] = useState("")
+  const [f] = customFields([field])
+  return (
+    <section
+      aria-label={t("fields.preview")}
+      className="flex flex-col gap-3 rounded-lg border p-4"
+    >
+      <h3 className="text-xs font-medium text-muted-foreground uppercase">
+        {t("fields.preview")}
+      </h3>
+      <Field>
+        <FieldLabel htmlFor="field-preview">
+          {field.title}
+          {field.required && " *"}
+        </FieldLabel>
+        <FieldInput
+          key={field.type}
+          field={f}
+          id="field-preview"
+          value={value}
+          onChange={setValue}
+        />
+      </Field>
+    </section>
   )
 }
