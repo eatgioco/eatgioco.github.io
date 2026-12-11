@@ -10,6 +10,8 @@ que é do OS lá dentro:
 O programa do OS chama-se **Backhouse OS Files** e só tem acesso a este site, a mais nada
 (o mesmo modelo das cópias de segurança no site "GIOCO Copias").
 
+**Feito a 11/12/2026** (passos 1 a 4): site `/sites/BackhouseOS` (English, fuso de Lisboa) com as pastas People, Invoices e Project (cópia da pasta do OneDrive; a original ficou); programa `Backhouse OS Files` registado, só com `Sites.Selected` (consentida; `User.Read` tirada) e com acesso de escrita (`write`) só a este site. **Falta o passo 5** (o segredo do programa): sem ele o programa não consegue fazer nada; faz-se quando ligarmos os documentos.
+
 Faz-se uma vez, com a conta de administrador da Microsoft 365. Os nomes dos botões estão
 em inglês e, entre parênteses, em português.
 
