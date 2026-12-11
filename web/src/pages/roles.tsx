@@ -3,6 +3,7 @@ import { useState } from "react"
 import { Link, useNavigate } from "react-router"
 
 import { useAccess } from "@/app/access"
+import { Organization } from "@/components/organization"
 import { RoleMenu, RoleNameDialog } from "@/components/role-menu"
 import { LoadFailed, Loading } from "@/components/status"
 import { Button } from "@/components/ui/button"
@@ -24,20 +25,18 @@ export function RolesPage() {
   const [creating, setCreating] = useState(false)
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-medium">{t("roles.title")}</h1>
-        <div className="flex gap-2">
-          <Button variant="outline" asChild>
-            <Link to={"/" + routes.accessHistory}>
-              <History />
-              {t("history.title")}
-            </Link>
-          </Button>
-          <Button onClick={() => setCreating(true)}>
-            <Plus />
-            {t("roles.new")}
-          </Button>
-        </div>
+      <Organization tab="roles" />
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" asChild>
+          <Link to={"/" + routes.accessHistory}>
+            <History />
+            {t("history.title")}
+          </Link>
+        </Button>
+        <Button onClick={() => setCreating(true)}>
+          <Plus />
+          {t("roles.new")}
+        </Button>
       </div>
       {failed && <LoadFailed retry={reload} />}
       {!data && !failed && <Loading />}

@@ -5,6 +5,7 @@ import { Link, Navigate, useSearchParams } from "react-router"
 import { useAccess } from "@/app/access"
 import { useAccessChange } from "@/components/access-change"
 import { BackLink } from "@/components/back-link"
+import { MoveDialog } from "@/components/move-dialog"
 import { PersonStatus } from "@/components/person-status"
 import { RoleMenu } from "@/components/role-menu"
 import { LoadFailed, Loading } from "@/components/status"
@@ -266,6 +267,7 @@ function Employees({ role, data, reload }: Props) {
       {moving && (
         <MoveDialog
           member={moving}
+          heading="role.move"
           roles={data.roles.filter(
             (r) =>
               r.id !== role.id && (r.key !== ADMINISTRATOR || !moving.only_pin)
@@ -377,58 +379,6 @@ function AddDialog({
             }
           >
             {t("role.addChosen", { n: chosen.length })}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function MoveDialog({
-  member,
-  roles,
-  onClose,
-  onDone,
-}: {
-  member: Member
-  roles: Role[]
-  onClose: () => void
-  onDone: () => void
-}) {
-  const [to, setTo] = useState("")
-  const { send, busy, dialog } = useAccessChange(onDone)
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>
-            {member.name}: {t("role.move")}
-          </DialogTitle>
-        </DialogHeader>
-        <Select value={to} onValueChange={setTo}>
-          <SelectTrigger aria-label={t("person.role")}>
-            <SelectValue placeholder={t("person.chooseRole")} />
-          </SelectTrigger>
-          <SelectContent>
-            {roles.map((r) => (
-              <SelectItem key={r.id} value={r.id}>
-                {r.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        {dialog}
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            {t("common.cancel")}
-          </Button>
-          <Button
-            disabled={busy || !to}
-            onClick={() =>
-              send({ type: "move", role: to, members: [member.id] })
-            }
-          >
-            {t("common.save")}
           </Button>
         </DialogFooter>
       </DialogContent>

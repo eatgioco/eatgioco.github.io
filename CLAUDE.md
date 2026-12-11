@@ -2036,6 +2036,7 @@ Publicado em `backhouse-os.pages.dev/app/` (a Cloudflare corre `scripts/monta-si
   e só chega aos próprios dados. Tabelas com `store_id` só mostram as lojas da pessoa (`own_stores`).
 - **Página nova**: componente em `web/src/pages/`, rota em `web/src/app/app.tsx` e endereço em
   `web/src/config/routes.json` (a Cloudflare serve um ficheiro por endereço).
+- **Pessoas e convites** (migração `20261216090000_people.sql`): `add_person`, `invite_person`; quem foi convidado é um `members` com `active=false` e sem `joined_at`. O código do convite só existe no link (a base guarda o hash); aceita-se pelo Worker (`/invite/open`, `/invite/accept`).
 - **Entrada**: email + palavra-passe (Supabase Auth; só por convite) para dono e gerentes; nome + PIN para o staff.
   O PIN é validado em `public.pin_sign_in` (só o `service_role` a chama), através do Worker `servicos/auth/`
   (`backhouse-os-auth`; secrets `SUPABASE_URL` e `SUPABASE_SECRET_KEY`). Limites: 5 erradas = 15 min; 20 em 24 h = até

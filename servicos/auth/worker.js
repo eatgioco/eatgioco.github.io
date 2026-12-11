@@ -1,6 +1,7 @@
 // Sign-in Worker of the new OS.
 //   POST /pin    { name, pin }                              → a Supabase session for the staff
-//   POST /invite { company_id, email, name, person_id? }    → invites a manager (admin only)
+//   POST /invite/open   { token }  → what the invitation page shows
+//   POST /invite/accept { token }  → spends the invitation: the PIN (seen once) and, with email, a session
 // The PIN is checked inside the database (pin_sign_in), which also counts the attempts. The
 // Supabase secret key lives only in this Worker. Answers carry codes; the texts are the app's.
 import { SITE_ORIGIN, isSiteOrigin } from '../../config/product.mjs';
@@ -27,7 +28,8 @@ export default {
       if (!body || typeof body !== 'object') return reply(400, { error: 'invalid' });
       const path = new URL(request.url).pathname;
       if (path === '/pin') return reply(...await pinSignIn(body, request, env));
-      if (path === '/invite') return reply(...await invite(body, request, env));
+      if (path === '/invite/open') return reply(...await openInvite(body, env));
+      if (path === '/invite/accept') return reply(...await acceptInvite(body, request, env));
       return reply(404, { error: 'not_found' });
     } catch (e) {
       console.error(e.message); // never the PIN nor the key
@@ -72,26 +74,43 @@ async function pinSignIn({ name, pin }, request, env) {
     if (!made.ok && made.code !== 'email_exists') throw new Error(`create user: ${made.status} ${made.code || ''}`);
     await must(supabase(env, '/rest/v1/rpc/pin_link_user', { p_person: r.person_id, p_email: email }), 'pin_link_user');
   }
-  // generate_link sends no email: it only gives the one-time code, used right here.
-  const link = await must(supabase(env, '/auth/v1/admin/generate_link', { type: 'magiclink', email }), 'generate_link');
-  const s = await must(supabase(env, '/auth/v1/verify', { type: 'magiclink', token_hash: link.hashed_token }), 'verify');
-  return [200, { access_token: s.access_token, refresh_token: s.refresh_token }];
+  return [200, await sessionOf(env, email)];
 }
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+// generate_link sends no email: it only gives the one-time code, used right here.
+async function sessionOf(env, email) {
+  const link = await must(supabase(env, '/auth/v1/admin/generate_link', { type: 'magiclink', email }), 'generate_link');
+  const s = await must(supabase(env, '/auth/v1/verify', { type: 'magiclink', token_hash: link.hashed_token }), 'verify');
+  return { access_token: s.access_token, refresh_token: s.refresh_token };
+}
 
-async function invite({ company_id, email, name, person_id }, request, env) {
-  const token = (request.headers.get('Authorization') || '').replace(/^Bearer /, '');
-  if (!token) return [401, { error: 'signed_out' }];
-  if (!UUID.test(company_id) || (person_id && !UUID.test(person_id)) || typeof name !== 'string' || !name.trim() || name.length > 80
-      || typeof email !== 'string' || email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return [400, { error: 'invalid' }];
-  const me = await supabase(env, '/auth/v1/user', undefined, { method: 'GET', bearer: token });
-  if (!me.ok || !me.data?.id) return [401, { error: 'signed_out' }];
-  const admin = await must(supabase(env, `/rest/v1/members?select=id&company_id=eq.${company_id}&user_id=eq.${me.data.id}&role=eq.admin&active=is.true&voided_at=is.null`, undefined, { method: 'GET' }), 'members');
-  if (!admin.length) return [403, { error: 'forbidden' }];
+// The database only keeps the hash of the code in the link.
+const inviteHash = async (token) => (typeof token === 'string' && /^[0-9a-f]{64}$/.test(token) ? sha256(token) : null);
 
-  const sent = await supabase(env, '/auth/v1/invite?redirect_to=' + encodeURIComponent(SITE_ORIGIN + '/app/palavra-passe'), { email });
-  if (!sent.ok && sent.code !== 'email_exists') return [502, { error: sent.status === 429 ? 'email_limit' : 'invite_failed' }];
-  await must(supabase(env, '/rest/v1/rpc/add_member_by_email', { p_company: company_id, p_email: email, p_name: name.trim(), p_role: 'manager', p_person: person_id || null, p_by: me.data.id }), 'add_member_by_email');
-  return [200, { ok: true, existing: !sent.ok }];
+async function openInvite({ token }, env) {
+  const hash = await inviteHash(token);
+  const i = hash && await must(supabase(env, '/rest/v1/rpc/invite_open', { p_hash: hash }), 'invite_open');
+  return i ? [200, i] : [410, { error: 'invalid' }];
+}
+
+async function acceptInvite({ token }, request, env) {
+  const hash = await inviteHash(token);
+  const i = hash && await must(supabase(env, '/rest/v1/rpc/invite_open', { p_hash: hash }), 'invite_open');
+  if (!i) return [410, { error: 'invalid' }];
+  let user = null;
+  const bearer = (request.headers.get('Authorization') || '').replace(/^Bearer /, '');
+  if (i.has_account) {
+    // An email already in use: only whoever signs in with it accepts.
+    const me = bearer && await supabase(env, '/auth/v1/user', undefined, { method: 'GET', bearer });
+    if (!me || !me.ok || me.data?.email !== i.email) return [401, { error: 'sign_in' }];
+    user = me.data.id;
+  } else if (i.email) {
+    const made = await supabase(env, '/auth/v1/admin/users', { email: i.email, email_confirm: true });
+    if (!made.ok && made.code !== 'email_exists') throw new Error(`create user: ${made.status} ${made.code || ''}`);
+  }
+  const r = await must(supabase(env, '/rest/v1/rpc/invite_accept', { p_hash: hash, p_user: user }), 'invite_accept');
+  if (r.status !== 'ok') return [r.status === 'sign_in' ? 401 : 410, { error: r.status }];
+  // Already accepted: without a session the person still signs in, with a new password.
+  const session = i.email && !user ? await sessionOf(env, i.email).catch((e) => console.error(e.message)) : null;
+  return [200, { pin: r.pin, ...session }];
 }

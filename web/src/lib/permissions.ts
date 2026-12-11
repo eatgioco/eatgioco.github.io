@@ -31,6 +31,8 @@ export type Role = {
   visibility?: Visibility
   seen?: string[]
   grants?: Grants
+  /** Can I add someone with it? */
+  can_give: boolean
 }
 export type Member = {
   id: string
@@ -42,11 +44,43 @@ export type Member = {
   is_me: boolean
   all_stores: boolean
   stores: string[]
+  hired: string | null
+  status: Status
+  invite: { sent: string; expires: string; failed: string | null } | null
+  can_invite: boolean
   only_pin?: boolean
   exceptions?: Grants
 }
+export const FIELD_TYPES = [
+  "text",
+  "long_text",
+  "date",
+  "number",
+  "choice",
+] as const
+export type CustomField = {
+  id: string
+  title: string
+  type: (typeof FIELD_TYPES)[number]
+  options: string[]
+  required: boolean
+}
+export type PeopleView = {
+  id: string
+  name: string
+  config: object
+  is_default: boolean
+  mine: boolean
+}
 export type Overview = {
   can_edit: boolean
+  can_add: boolean
+  can_export: boolean
+  /** Do I have every store, including the ones created later? */
+  all_stores: boolean
+  invite_days: number
+  custom_fields: CustomField[]
+  views: PeopleView[]
   catalog: Permission[]
   stores: { id: string; name: string }[]
   roles: Role[]
@@ -123,8 +157,7 @@ export const sameGrants = (a: Grants, b: Grants) =>
 /** Why someone is not active yet, or no longer is. */
 export const INACTIVE = ["notInvited", "invited", "deactivated"] as const
 export type Status = "active" | (typeof INACTIVE)[number]
-export const statusOf = (m: Member): Status =>
-  m.active ? "active" : "deactivated"
+export const statusOf = (m: Member): Status => m.status
 
 const REFUSALS: Record<string, TextKey> = {
   forbidden: "error.forbidden",
@@ -135,6 +168,20 @@ const REFUSALS: Record<string, TextKey> = {
   role_in_use: "roles.inUse",
   name_taken: "roles.nameTaken",
   invalid_name: "roles.nameInvalid",
+  invalid_person_name: "add.needsName",
+  needs_contact: "add.needsContact",
+  invalid_email: "add.invalidEmail",
+  invalid_phone: "add.invalidPhone",
+  email_taken: "add.emailTaken",
+  person_taken: "add.personTaken",
+  needs_store: "add.needsStore",
+  needs_field: "common.required",
+  more_than_you: "error.forbidden",
+  invalid_title: "fields.needsTitle",
+  title_taken: "fields.titleTaken",
+  needs_options: "fields.needsOptions",
+  invalid_view: "views.needsName",
+  too_many_views: "views.tooMany",
 }
 export const refusal = (message: string): TextKey =>
   REFUSALS[message] ?? "error.save"

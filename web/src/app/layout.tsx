@@ -2,8 +2,8 @@ import {
   ChevronsUpDown,
   CircleUser,
   ContactRound,
+  ListPlus,
   LogOut,
-  ShieldCheck,
   Users,
   type LucideIcon,
 } from "lucide-react"
@@ -88,16 +88,20 @@ const MENU: Group[] = [
     entries: [
       {
         to: "/" + routes.people,
-        also: ["/" + routes.person],
-        label: "nav.people",
+        also: [
+          "/" + routes.person,
+          "/" + routes.roles,
+          "/" + routes.role,
+          "/" + routes.accessHistory,
+        ],
+        label: "org.title",
         icon: Users,
         show: (a) => a.sees_people,
       },
       {
-        to: "/" + routes.roles,
-        also: ["/" + routes.role, "/" + routes.accessHistory],
-        label: "nav.roles",
-        icon: ShieldCheck,
+        to: "/" + routes.customFields,
+        label: "fields.title",
+        icon: ListPlus,
         show: (a) => a.is_admin,
       },
     ],

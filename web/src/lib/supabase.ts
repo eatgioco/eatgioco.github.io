@@ -38,7 +38,7 @@ type WorkerReply = {
 
 /** Calls the sign-in Worker. Never throws: no network is error "unavailable". */
 export async function callWorker(
-  path: "/pin" | "/invite",
+  path: "/pin" | "/invite/open" | "/invite/accept",
   body: object,
   token?: string
 ): Promise<WorkerReply> {
@@ -56,6 +56,16 @@ export async function callWorker(
   } catch {
     return { ok: false, error: "unavailable", data: {} }
   }
+}
+
+/** The session of whoever just accepted an invitation. True when it worked. */
+export async function startSession(data: Record<string, unknown>) {
+  sessionStorage.removeItem(PIN_FLAG)
+  const { error } = await supabase.auth.setSession({
+    access_token: String(data.access_token),
+    refresh_token: String(data.refresh_token),
+  })
+  return !error
 }
 
 /** Signs in with name + PIN. Returns undefined when it worked, or an error code. */

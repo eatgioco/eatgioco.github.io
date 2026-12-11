@@ -9,6 +9,8 @@ import { t, useLanguage } from "@/i18n"
 import { isConfigured } from "@/lib/supabase"
 import { AccessHistoryPage } from "@/pages/access-history"
 import { ContactsPage } from "@/pages/contacts"
+import { CustomFieldsPage } from "@/pages/custom-fields"
+import { InvitePage } from "@/pages/invite"
 import { PasswordPage } from "@/pages/password"
 import { PeoplePage } from "@/pages/people"
 import { PersonPage } from "@/pages/person"
@@ -33,6 +35,7 @@ function Pages() {
       <Routes>
         <Route path={routes.signIn} element={<SignInPage />} />
         <Route path={routes.password} element={<PasswordPage />} />
+        <Route path={routes.invite} element={<InvitePage />} />
         {Object.entries(oldRoutes).map(([from, to]) => (
           <Route
             key={from}
@@ -44,6 +47,7 @@ function Pages() {
           <Route path={routes.contacts} element={<ContactsPage />} />
           <Route element={<Only to={(a) => a.is_admin} />}>
             <Route path={routes.roles} element={<RolesPage />} />
+            <Route path={routes.customFields} element={<CustomFieldsPage />} />
             <Route path={routes.role} element={<RolePage />} />
             <Route
               path={routes.accessHistory}

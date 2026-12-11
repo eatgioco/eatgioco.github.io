@@ -6,7 +6,7 @@
 
 - **Parte A (funções e acessos): construída e no ar** (`/app/people`, `/app/person?id=`, `/app/roles`, `/app/role?id=`). As páginas Accounts e Access saíram; os ficheiros estão em `_apagar/web-acessos/`.
 - **Permissões: construídas e APROVADAS pelo Manel** (11/12/2026). O botão "Juntar pessoas" de cada função só aparece quando há alguém para juntar.
-- **Parte B: proposta feita ao Manel, ESPERA O SIM DELE** (ver "Proposta da parte B"). Ainda não construir.
+- **Parte B (Pessoas): passos 1 (lista) e 2 (Add person) e campos personalizados construídos a 11/12/2026, à espera do sim do Manel** (ver "Parte B: decisões"). O passo 3 (página da pessoa) ainda está a ser decidido com o Manel: **não lhe mexer**.
 - Cópias de segurança: o agendamento voltou a correr sozinho a 11/12; a cópia diária à mão parou.
 
 ## Regras de trabalho
@@ -83,13 +83,30 @@ Saem da caixa partilhada **os@eatgioco.com**, com o remetente **"GIOCO"** (subst
 - **PIN gerado automaticamente**; a pessoa vê-o uma vez e pode mudá-lo. Quem não tem email entra só com PIN, sem áreas sensíveis.
 - Recuperação de palavra-passe e PIN (acima).
 
-### Proposta da parte B (11/12/2026, à espera do sim)
-1. **People:** botão Add person; estado com "Invited · expires…" ou "Invite failed"; escolher várias pessoas e Send invites (Factorial); ⋮ com Resend invite. Colunas iguais.
-2. **Add person:** Employee ou External user; Copy access from (Oracle); nome, email e/ou telefone, função, lojas, exceções; interruptor Send invite (Factorial, Connecteam).
-3. **Página da pessoa:** contactos (com a permissão respetiva) e o convite: enviado, expira, Resend, Copy link, Send by WhatsApp, Cancel invite (Deputy, 7shifts).
-4. **Aceitar o convite:** email → escolhe a palavra-passe e vê o PIN uma vez; só telefone → vê o PIN uma vez. O PIN nasce nesse momento, não fica escrito em lado nenhum.
-5. **Forgot PIN** na entrada (Deputy): por email; sem email, o responsável abre a pessoa e envia um link por WhatsApp ou gera um PIN.
-6. Quem só tem a permissão de adicionar só dá funções até à sua e as suas lojas. Validade do convite: 7 dias (Deputy), alterável num menu de People. WhatsApp: abre a conversa já escrita, quem envia é a pessoa. Importar, exportar e edição em massa ficam para a parte D.
+### Parte B: decisões do Manel (11/12/2026)
+
+Substituem o que acima disser o contrário. Dos desenhos combinados só contam a organização, a ordem, os textos e o comportamento; o design decide-o o Manel à parte. Interface em inglês. Se faltar alguma coisa, perguntar antes.
+
+**Passo 1, lista (base: Factorial; vistas e colunas: Personio; menu por linha: Deputy)**
+- Cabeçalho "Organization" com os separadores People e Roles (Roles sai da barra lateral). Teams e Org chart só quando existirem. Sem cartão de resumo.
+- À esquerda: filtro e vista guardada (o administrador define a vista por defeito). À direita: pesquisa, colunas, ⋮, Export data (só com a permissão) e Add person. A seta com Import people só aparece na parte D.
+- Colunas: caixa de seleção, Employee (iniciais e nome), Role, Stores, Hired (data relativa), Access status. "Agreement status" na parte D.
+- Access status: Active, ou Inactive com Not invited, Invited ou Deactivated; por baixo, as datas do convite (enviado, expira, falhou). Quem saiu só se vê pelo filtro.
+- Menu ⋯: Resend invitation, Enter as this person, Change role, Deactivate. Só as que já existem; hoje Enter as e Deactivate não existem (parte C).
+- "Convidar várias pessoas de uma vez" fica para o futuro.
+- Carregar numa pessoa abre a página que já existia.
+
+**Passo 2, Add person (base: Factorial; comparados Personio, Deputy e 7shifts)**
+- Janela sempre do mesmo tamanho, larga, com as secções à esquerda; salta-se para qualquer uma; o que não cabe desliza por dentro.
+- Secções: 1. General information (First name*, Last name*, Email, Phone [obrigatório sem email], Copy from another person, Role*, Stores*, Start date). 2. HR details ("Who fills it": a pessoa ao aceitar, eu agora, mais tarde; campos na parte D). 3. Agreement (campos na parte D). 4. Items handed over ("Add item"). 5. Custom fields (só se existir algum). 6. Access (Email invitation, WhatsApp link, Don't invite yet).
+- Back e Next à esquerda (Back inativo na primeira); à direita, sempre visível, "Add and invite" ou "Add person", conforme a escolha em Access.
+- Enquanto os@eatgioco.com não existir, o convite é por link. A página de aceitar fica preparada para a ficha de RH.
+
+**Campos personalizados (base: Factorial):** página Custom fields (Title, Type, Required, ⋯); janela com Title, Field type (Text, Long text, Date, Number, Single choice), Options (só em Single choice), Required e "Create custom field". Aparecem no Add person e na página da pessoa (isto só no passo 3). Só o Administrador os cria e edita.
+
+**Como ficou (a confirmar pelo Manel):** quem não é administrador só adiciona pessoas com acessos iguais ou menores do que os seus, nas suas lojas; Administrator não se dá no Add person; exceções copiadas só por administradores; convite de 7 dias, mudado no ⋮ (1 a 60); o PIN nasce ao aceitar e vê-se uma vez; um email que já tem conta só aceita entrando com a sua palavra-passe; o tipo de um campo não muda depois de criado.
+
+**Ainda por fazer na parte B:** página da pessoa (passo 3), utilizadores externos, recuperar palavra-passe e PIN.
 
 **C. Controlo**
 - Desativar na hora (sai de todos os aparelhos), obrigar a escolher palavra-passe nova, gerar PIN novo, mudar função, lojas, acessos e email.

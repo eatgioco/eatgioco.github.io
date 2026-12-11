@@ -59,6 +59,20 @@ const perm = (
 const ALL = ["self", "stores", "company"]
 const overview = {
   can_edit: true,
+  can_add: true,
+  can_export: true,
+  all_stores: true,
+  invite_days: 7,
+  custom_fields: [
+    {
+      id: "f1",
+      title: "Farda",
+      type: "choice",
+      options: ["S", "M"],
+      required: true,
+    },
+  ],
+  views: [] as object[],
   catalog: [
     perm("add_employees", ["on"]),
     perm("import_employees", ["on"], "add_employees"),
@@ -76,6 +90,7 @@ const overview = {
       id: "r0",
       name: "Administrator",
       key: "administrator",
+      can_give: false,
       people: 1,
       visibility: "company",
       seen: [],
@@ -85,6 +100,7 @@ const overview = {
       id: "r1",
       name: "Sala",
       key: null,
+      can_give: true,
       people: 1,
       visibility: "stores",
       seen: [],
@@ -94,6 +110,7 @@ const overview = {
       id: "r2",
       name: "Livre",
       key: null,
+      can_give: true,
       people: 0,
       visibility: "self",
       seen: [],
@@ -103,6 +120,7 @@ const overview = {
       id: "r3",
       name: "Employee",
       key: "employee",
+      can_give: true,
       people: 1,
       visibility: "self",
       seen: [],
@@ -112,6 +130,10 @@ const overview = {
   members: [
     {
       id: "m9",
+      status: "active",
+      hired: null,
+      invite: null,
+      can_invite: false,
       name: "Ana",
       role_id: "r0",
       is_admin: true,
@@ -125,6 +147,10 @@ const overview = {
     },
     {
       id: "m1",
+      status: "active",
+      hired: "2020-01-01",
+      invite: null,
+      can_invite: false,
       name: "Bishnu",
       role_id: "r3",
       is_admin: false,
@@ -138,6 +164,14 @@ const overview = {
     },
     {
       id: "m2",
+      status: "invited",
+      hired: null,
+      invite: {
+        sent: "2026-12-01T10:00:00Z",
+        expires: "2999-12-08T10:00:00Z",
+        failed: null,
+      },
+      can_invite: true,
       name: "Rui",
       role_id: "r1",
       is_admin: false,
@@ -263,6 +297,26 @@ beforeEach(() => {
               }
             : { saved: true }
         )
+      if (url.includes("/rpc/add_person") || url.includes("/rpc/invite_person"))
+        return json(200, {
+          token: "tok",
+          name: "Nova Pessoa",
+          email: null,
+          phone: "912345678",
+        })
+      if (url.includes("/rpc/save_custom_field")) return json(200, "f2")
+      if (url.includes("/invite/open"))
+        return JSON.parse(body).token === "tok"
+          ? json(200, {
+              name: "Nova Pessoa",
+              email: null,
+              company: "GIOCO",
+              language: "pt",
+              hr: false,
+              has_account: false,
+            })
+          : json(410, { error: "invalid" })
+      if (url.includes("/invite/accept")) return json(200, { pin: "123789" })
       if (url.includes("/rpc/create_role")) return json(200, "r2")
       if (/rpc\/(archive_role|rename_role)/.test(url)) return json(204, null)
       if (url.includes("/rpc/access_history"))
@@ -381,7 +435,7 @@ test("staff entra por PIN, só lê, e a sessão acaba ao fechar o browser", asyn
     await screen.findByText("112", { selector: '[data-slot="card-title"]' })
   ).toBeTruthy()
   expect(screen.queryByRole("button", { name: "Editar" })).toBeNull()
-  expect(screen.queryByRole("link", { name: "Pessoas" })).toBeNull()
+  expect(screen.queryByRole("link", { name: "Organização" })).toBeNull()
 })
 
 test.each([
@@ -444,8 +498,8 @@ test("sem escolha nenhuma, tudo nasce em inglês", async () => {
   await userEvent.type(screen.getByLabelText("Password"), "segredo-longo")
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }))
   await screen.findByRole("heading", { name: "Contacts" })
-  await userEvent.click(screen.getByRole("link", { name: "People" }))
-  await screen.findByText(/Inactive · Deactivated/)
+  await userEvent.click(screen.getByRole("link", { name: "Organization" }))
+  await screen.findByText(/Inactive · Invited/)
 })
 
 test("a língua da pessoa ganha à da empresa; escolher grava", async () => {
@@ -496,17 +550,20 @@ test("os endereços antigos continuam a abrir", async () => {
   expect(location.pathname).toBe("/app/sign-in")
 })
 
-async function openPage(link: string, heading: string) {
+async function openPage(tab?: string) {
   role = "admin"
   await signInByEmail()
-  await userEvent.click(await screen.findByRole("link", { name: link }))
-  await screen.findByRole("heading", { name: heading })
+  await userEvent.click(
+    await screen.findByRole("link", { name: "Organização" })
+  )
+  if (tab) await userEvent.click(await screen.findByRole("tab", { name: tab }))
+  await screen.findByRole("heading", { name: "Organização" })
 }
 const names = () =>
   screen
     .getAllByRole("row")
     .slice(1)
-    .map((r) => r.querySelector("td")!.textContent)
+    .map((r) => r.querySelector("a")!.lastChild!.textContent)
 const pick = async (label: string, option: string | RegExp) => {
   await userEvent.click(screen.getByRole("combobox", { name: label }))
   await userEvent.click(await screen.findByRole("option", { name: option }))
@@ -514,29 +571,200 @@ const pick = async (label: string, option: string | RegExp) => {
 const save = () =>
   userEvent.click(screen.getByRole("button", { name: "Guardar" }))
 
-test("pessoas: só nome, função, lojas e estado; pesquisa e filtros", async () => {
-  await openPage("Pessoas", "Pessoas")
+test("pessoas: colunas, pesquisa, filtros e menu de cada linha", async () => {
+  await openPage()
   await screen.findByText("Bishnu")
   expect(screen.getAllByRole("columnheader").map((e) => e.textContent)).toEqual(
-    ["Nome", "Função", "Lojas", "Estado"]
+    ["", "Pessoa", "Função", "Lojas", "Entrada", "Estado do acesso", ""]
   )
   expect(names()).toEqual(["Ana", "Bishnu", "Rui"])
+  screen.getByText(/^Enviado .* · Expira/)
+  screen.getByText(/^há \d+ anos$/)
   await userEvent.type(screen.getByRole("searchbox"), "bís")
   expect(names()).toEqual(["Bishnu"])
   await userEvent.clear(screen.getByRole("searchbox"))
+  await userEvent.click(screen.getByRole("button", { name: "Filtrar" }))
   await pick("Função", "Administrator")
   expect(names()).toEqual(["Ana"])
   await pick("Função", "Qualquer função")
   await pick("Lojas", "Loja Dois") // whoever has every store counts
   expect(names()).toEqual(["Ana", "Rui"])
-  await pick("Estado", "Inativa")
+  await pick("Estado do acesso", /Convidada/)
   expect(names()).toEqual(["Rui"])
-  await pick("Estado", /Convidada/)
+  await pick("Estado do acesso", /Desativada/)
   screen.getByText("Ninguém para mostrar.")
+  await userEvent.click(screen.getByRole("button", { name: "Limpar" }))
+  await userEvent.keyboard("{Escape}")
+  await userEvent.click(screen.getByRole("button", { name: "Colunas" }))
+  await userEvent.click(
+    await screen.findByRole("menuitemcheckbox", { name: "Lojas" })
+  )
+  await userEvent.keyboard("{Escape}")
+  expect(screen.queryByRole("columnheader", { name: "Lojas" })).toBeNull()
+  expect(screen.queryByRole("button", { name: "Ações: Ana" })).toBeNull()
+  expect(await menu("Ações: Rui")).toEqual([
+    "Reenviar convite",
+    "Mudar a função",
+  ])
+  await choose("Reenviar convite")
+  const link = await screen.findByLabelText<HTMLInputElement>("Link do convite")
+  expect(link.value).toMatch(/\/app\/invite#tok$/)
+})
+
+test("pessoas: abre na vista por defeito; quem saiu só aparece com o filtro", async () => {
+  overview.views = [
+    {
+      id: "v1",
+      name: "Sala",
+      config: { columns: ["role"], status: "deactivated" },
+      is_default: true,
+      mine: false,
+    },
+  ]
+  overview.members[1].status = "deactivated"
+  await openPage()
+  await screen.findByRole("link", { name: "Bishnu" })
+  expect(names()).toEqual(["Bishnu"])
+  expect(screen.getAllByRole("columnheader")).toHaveLength(4)
+  await userEvent.click(screen.getByRole("button", { name: "Vista" }))
+  await userEvent.click(
+    await screen.findByRole("menuitemradio", { name: "Todas as pessoas" })
+  )
+  expect(names()).toEqual(["Ana", "Rui"])
+  overview.views = []
+  overview.members[1].status = "active"
+})
+
+test("adicionar pessoa: secções, cópia, obrigatórios e convite", async () => {
+  await openPage()
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Adicionar pessoa" })
+  )
+  const d = within(await screen.findByRole("dialog"))
+  const at = (name: string) =>
+    d.getByRole<HTMLButtonElement>("button", { name })
+  expect(
+    within(d.getByRole("navigation"))
+      .getAllByRole("button")
+      .map((e) => e.textContent)
+  ).toEqual([
+    "Informação geral",
+    "Ficha de RH",
+    "Contrato",
+    "O que se entrega",
+    "Campos personalizados",
+    "Acesso",
+  ])
+  expect(at("Anterior").disabled).toBe(true)
+  await userEvent.click(at("Acesso"))
+  expect(at("Seguinte").disabled).toBe(true)
+  await userEvent.click(d.getByRole("radio", { name: "Não convidar ainda" }))
+  expect(
+    d.getByRole<HTMLButtonElement>("radio", { name: "Link por WhatsApp" })
+      .disabled
+  ).toBe(true)
+  await userEvent.click(at("Adicionar pessoa"))
+  d.getByText("Escreve o nome e o apelido.")
+  await userEvent.type(d.getByLabelText("Nome *"), "Nova")
+  await userEvent.type(d.getByLabelText("Apelido *"), "Pessoa")
+  await userEvent.type(d.getByLabelText("Telefone *"), "912345678")
+  await pick("Copiar de outra pessoa", "Rui")
+  expect(d.getByLabelText("Função *").textContent).toBe("Sala")
+  expect(
+    d
+      .getByRole("checkbox", { name: "Todas as lojas" })
+      .getAttribute("aria-checked")
+  ).toBe("true")
+  await userEvent.click(at("Adicionar pessoa"))
+  d.getByText("Preenche os campos obrigatórios.")
+  await pick("Farda *", "M")
+  await userEvent.click(at("O que se entrega"))
+  await userEvent.click(at("Adicionar item"))
+  await userEvent.type(d.getByLabelText("Item 1"), "Chave")
+  await userEvent.click(at("Acesso"))
+  await userEvent.click(d.getByRole("radio", { name: "Link por WhatsApp" }))
+  await userEvent.click(at("Adicionar e convidar"))
+  const go = await screen.findByRole<HTMLAnchorElement>("link", {
+    name: "Enviar por WhatsApp",
+  })
+  expect(go.href).toContain("invite%23tok")
+  expect(sent("add_person")).toEqual([
+    {
+      p_company: "c1",
+      p: {
+        first_name: "Nova",
+        last_name: "Pessoa",
+        email: "",
+        phone: "912345678",
+        start: "",
+        role: "r1",
+        all_stores: true,
+        stores: [],
+        exceptions: { terminate: "stores" },
+        hr_by: "later",
+        items: ["Chave"],
+        custom: { f1: "M" },
+        invite: true,
+      },
+    },
+  ])
+})
+
+test("campos personalizados: criar e editar", async () => {
+  role = "admin"
+  await signInByEmail()
+  await userEvent.click(
+    await screen.findByRole("link", { name: "Campos personalizados" })
+  )
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Adicionar campo" })
+  )
+  await userEvent.type(await screen.findByLabelText("Título"), "Calçado")
+  expect(screen.queryByLabelText("Opção 1")).toBeNull()
+  await pick("Tipo de campo", "Escolha única")
+  await userEvent.type(screen.getByLabelText("Opção 1"), "40")
+  await userEvent.click(screen.getByRole("button", { name: "Criar campo" }))
+  await waitFor(() =>
+    expect(sent("save_custom_field")).toEqual([
+      {
+        p_company: "c1",
+        p_field: null,
+        p: {
+          title: "Calçado",
+          type: "choice",
+          required: false,
+          options: ["40"],
+        },
+      },
+    ])
+  )
+  await menu("Ações: Farda")
+  await choose("Editar")
+  expect(
+    (await screen.findByLabelText<HTMLInputElement>("Opção 2")).value
+  ).toBe("M")
+})
+
+test("convite: só se gasta no botão; sem email dá logo o PIN", async () => {
+  history.replaceState(null, "", "/app/invite#tok")
+  render(<App />)
+  const accept = await screen.findByRole("button", { name: "Aceitar convite" })
+  expect(calls.some((c) => c.url.includes("/invite/accept"))).toBe(false)
+  await userEvent.click(accept)
+  await screen.findByText("123789")
+  await userEvent.click(screen.getByRole("button", { name: "Continuar" }))
+  await screen.findByRole("heading", { name: "Entrar" })
+  expect(location.hash).toBe("")
+})
+
+test("convite que já não vale", async () => {
+  history.replaceState(null, "", "/app/invite#velho")
+  render(<App />)
+  await screen.findByText(/já não é válido/)
 })
 
 async function openPerson(name: string) {
-  await openPage("Pessoas", "Pessoas")
+  await openPage()
   await userEvent.click(await screen.findByRole("link", { name }))
   await screen.findByRole("heading", { name })
 }
@@ -569,7 +797,7 @@ test("pessoa: função, lojas e exceções; o que depende de outra vai atrás", 
     screen.getByRole("button", { name: "Repor: Dar saída a pessoas" })
   )
   await save()
-  await screen.findByRole("heading", { name: "Pessoas" })
+  await screen.findByRole("heading", { name: "Organização" })
   expect(sent("change_access")).toEqual([
     {
       p_company: "c1",
@@ -620,7 +848,7 @@ test("pessoa: o administrador tem só acesso total; dar o estatuto mostra o que 
   await openPerson("Ana")
   await screen.findByText("Acesso total")
   expect(screen.queryByRole("combobox")).toBeNull()
-  await userEvent.click(screen.getAllByRole("link", { name: "Pessoas" })[0])
+  await userEvent.click(screen.getByRole("link", { name: "Organização" }))
   await userEvent.click(await screen.findByRole("link", { name: "Rui" }))
   await userEvent.click(await screen.findByRole("button", { name: "Ações" }))
   await userEvent.click(
@@ -650,7 +878,7 @@ const choose = async (item: string) =>
   userEvent.click(screen.getByRole("menuitem", { name: item }))
 
 test("funções: pessoas e permissões de cada uma; duplicar; só se apaga a vazia", async () => {
-  await openPage("Funções", "Funções")
+  await openPage("Funções")
   await screen.findByText("Sala")
   expect(
     screen
@@ -688,7 +916,7 @@ test("funções: pessoas e permissões de cada uma; duplicar; só se apaga a vaz
 
 test("função: permissões ligam-se umas às outras e confirmam-se", async () => {
   askFirst = true
-  await openPage("Funções", "Funções")
+  await openPage("Funções")
   await userEvent.click(await screen.findByRole("link", { name: "Sala" }))
   await userEvent.click(await screen.findByRole("tab", { name: "Permissões" }))
   const on = (name: string) =>
@@ -723,7 +951,7 @@ test("função: permissões ligam-se umas às outras e confirmam-se", async () =
 })
 
 test("função: o Administrator não se edita", async () => {
-  await openPage("Funções", "Funções")
+  await openPage("Funções")
   await userEvent.click(
     await screen.findByRole("link", { name: "Administrator" })
   )
@@ -737,7 +965,7 @@ test("função: o Administrator não se edita", async () => {
 })
 
 test("função: juntar pessoas, mudar de função e escolher quem vê", async () => {
-  await openPage("Funções", "Funções")
+  await openPage("Funções")
   await userEvent.click(await screen.findByRole("link", { name: "Sala" }))
   await userEvent.click(
     await screen.findByRole("button", { name: "Juntar pessoas" })
@@ -771,7 +999,7 @@ test("função: juntar pessoas, mudar de função e escolher quem vê", async ()
 })
 
 test("histórico: quem mudou o quê, com filtros e o antes e depois", async () => {
-  await openPage("Funções", "Funções")
+  await openPage("Funções")
   await userEvent.click(await screen.findByRole("link", { name: "Histórico" }))
   await screen.findByText("Função editada: Sala")
   await userEvent.click(screen.getByRole("button", { name: "Ver detalhes" }))
@@ -785,20 +1013,25 @@ test("histórico: quem mudou o quê, com filtros e o antes e depois", async () =
   )
 })
 
-test.each(["people", "person", "roles", "role", "access-history", "access"])(
-  "quem não gere pessoas não abre /%s",
-  async (address) => {
-    await signInByEmail()
-    await screen.findByText("Makro")
-    expect(screen.queryByRole("link", { name: "Pessoas" })).toBeNull()
-    cleanup()
-    history.replaceState(null, "", "/app/" + address)
-    render(<App />)
-    await screen.findByText("Makro")
-    expect(location.pathname).toBe("/app/contacts")
-    expect(calls.some((c) => c.url.includes("access_overview"))).toBe(false)
-  }
-)
+test.each([
+  "people",
+  "person",
+  "roles",
+  "role",
+  "access-history",
+  "access",
+  "custom-fields",
+])("quem não gere pessoas não abre /%s", async (address) => {
+  await signInByEmail()
+  await screen.findByText("Makro")
+  expect(screen.queryByRole("link", { name: "Organização" })).toBeNull()
+  cleanup()
+  history.replaceState(null, "", "/app/" + address)
+  render(<App />)
+  await screen.findByText("Makro")
+  expect(location.pathname).toBe("/app/contacts")
+  expect(calls.some((c) => c.url.includes("access_overview"))).toBe(false)
+})
 
 test("link do email só se gasta quando a pessoa carrega no botão", async () => {
   history.replaceState(
