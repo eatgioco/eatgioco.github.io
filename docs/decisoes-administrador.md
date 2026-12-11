@@ -5,14 +5,14 @@
 ## Onde estamos
 
 - **Parte A (funções e acessos): construída e no ar** (`/app/people`, `/app/person?id=`, `/app/roles`, `/app/role?id=`). As páginas Accounts e Access saíram; os ficheiros estão em `_apagar/web-acessos/`.
-- **A parte A vai mudar** para o modelo de permissões da Factorial (abaixo). A proposta foi feita ao Manel e **ESPERA O SIM DELE: ainda não construir**.
+- **A parte A vai mudar** para a combinação de permissões abaixo (substitui o pedido que era só da Factorial). A proposta foi feita ao Manel e **ESPERA O SIM DELE: ainda não construir**.
 - Depois do sim: construir as permissões, mostrar o ecrã e esperar pelo sim. **Só depois** descrever os ecrãs da parte B.
 - Cópias de segurança: o agendamento voltou a correr sozinho a 11/12; a cópia diária à mão parou.
 
 ## Regras de trabalho
 
-1. **Não inventamos a roda.** Para cada ecrã escolhe-se o software de referência dessa área (anos de uso, muitos utilizadores) e copia-se o funcionamento praticamente igual: mesma organização, mesmos passos, mesmas opções. Ajustes só para melhorar a experiência ou juntar uma função de outro software. É sobre o funcionamento; o design decide-o o Manel à parte.
-2. **Antes de construir cada ecrã:** descrever em português simples o que se copia, de que software, e o que se adapta; esperar pelo sim. Depois mostrar o ecrã e esperar pelo sim. Uma parte (A a F) de cada vez.
+1. **Não inventamos a roda, e nunca nos baseamos num só software.** Para cada ecrã comparam-se vários de referência dessa área e junta-se o que cada um faz melhor. É sobre o funcionamento; o design decide-o o Manel à parte.
+2. **Antes de construir cada ecrã:** dizer em português simples o que se tira de cada software, **com a fonte**, e o que se adapta; esperar pelo sim. Depois mostrar o ecrã e esperar pelo sim. Uma parte (A a F) de cada vez.
 3. Consultar a ajuda oficial do software e dizer o que não se conseguiu confirmar.
 4. **Sem textos explicativos no ecrã.** As regras aplicam-se sem estarem escritas; o que não é permitido não aparece como escolha. Nada de tabelas largas com uma coluna por área.
 5. Sempre que houver várias formas razoáveis de fazer uma coisa, o sistema deixa escolher.
@@ -20,32 +20,29 @@
 7. O produto vai ser vendido a outros restaurantes: nada fica preso à GIOCO.
 8. A área Fornecedores fica como está. A página Contactos está parada: não mexer.
 
-## Modelo de permissões: copiar a Factorial (Settings > Permissions)
+## Modelo de permissões: a combinação (11/12/2026)
 
 ### Pedido pelo Manel
-- **Lista de grupos de permissões** (as nossas funções): dois de origem, **Administrators** (poder total) e **Default employees**, e os criados com **Create group**. Menu ⋮ em cada grupo, com **Duplicate**.
-- **Página do grupo, com separadores:**
-  - **Employees:** quem está no grupo.
-  - **Permissions:** agrupadas por tema; cada permissão é uma ação concreta que se liga ou desliga; botão **Save changes**.
-  - **Visibility:** que pessoas e que informação os membros do grupo veem.
-  - **External users:** utilizadores externos atribuídos ao grupo.
-- **Para já só o tema Employees:** Add new employees · Import employees (exige Add) · Export employees · See personal info · Edit personal info (exige See) · Edit profile email · Edit employees in bulk · See former employees · Terminate employees · Can add or remove admins (sensível). Uma permissão que depende de outra liga a outra automaticamente. Os temas das outras áreas entram quando cada área for construída, copiados do software de referência dessa área.
-- **Âmbito**, onde a Factorial o tem: a própria pessoa, as suas lojas, a empresa toda. O que depende de equipas e chefias fica para quando existirem.
-- **Mantém-se:** exceções por pessoa (como na Toast) e lojas por pessoa. Quem entra só com PIN não chega às áreas sensíveis.
+- **Estrutura (Factorial e Personio):** funções com separadores Employees, Permissions, Visibility e External users; permissões como ações concretas agrupadas por tema, ligadas ou desligadas, com "Save changes"; menu ⋮ com Duplicate. Na lista de funções, uma coluna com quantas pessoas e outra com quantas permissões ligadas.
+- **Funções de origem (Deputy):** Employee, Supervisor, Store Manager e Administrator, com permissões de origem sensatas. Administrator tem tudo ligado e não se edita (Factorial). Quem não tem outra função fica Employee, que só vê os próprios dados.
+- **Âmbito (Rippling e Deputy):** separar de que pessoas (a própria, as suas lojas, a empresa toda), que dados e o que pode fazer. Visibility com: The whole company, Dynamic group, Their own stores, Manual selection.
+- **Antes de gravar (Rippling):** quando muda os acessos de alguém, mostrar o que essa pessoa ganha e perde, e pedir confirmação.
+- **Histórico (BambooHR):** registar cada mudança de acessos (função editada, pessoa adicionada ou removida, exceção dada ou tirada), com quem fez e quando.
+- **Mantém-se:** exceções por pessoa e "ninguém dá o que não tem" (Toast); lojas por pessoa; quem entra só com PIN não chega às áreas sensíveis; só o tema Employees para já: Add new employees · Import employees (exige Add) · Export employees · See personal info · Edit personal info (exige See) · Edit profile email · Edit employees in bulk · See former employees · Terminate employees · Can add or remove admins (sensível). Uma permissão que depende de outra liga a outra. Os temas das outras áreas entram com cada área.
+- **Adaptações aceites:** só se apaga uma função sem ninguém, e fica guardada; cada pessoa está numa só função, com "Move to another group" em Employees; a empresa nunca fica sem administrador; as outras áreas só abrem a administradores até serem construídas.
 - **A lista People e a página da pessoa ficam como estão.**
 
 ### Proposto por nós, à espera do sim
-1. No menu, "Roles" passa a "Permissions". Create group pede só o nome. O ⋮ do grupo tem Duplicate, Visibility e, nos criados pelo utilizador, Delete (só com o grupo vazio; sai da lista mas fica guardado).
-2. Cada pessoa está num só grupo; em Employees, "+" junta uma ou várias e o ⋮ tem "Move to another group".
-3. Âmbito (For themselves / For their stores / For the whole company) em: ver e editar dados pessoais, email, edição em massa, antigos empregados, dar saída. Sem âmbito: adicionar, importar, exportar, administradores.
-4. Visibility: The whole company · Dynamic group (todos os de certos grupos) · Their own stores · Manual selection. Diz que pessoas se veem; as permissões dizem que dados (a ajuda da Factorial não esclarece a parte da informação).
-5. Owner, Manager e Staff (vazios) saem da lista.
-6. Edit profile email exige See personal info (na Factorial exige "Share email", que não está na lista).
-7. Exceções por pessoa passam a ser sobre estas permissões ("Export employees · Group: Off · This person: On").
-8. Todos os administradores podem fazer e tirar outros; sai a escolha pessoa a pessoa (`can_grant_admin`). Nunca fica a empresa sem nenhum.
-9. Só PIN: nenhuma destas permissões, exceto ver os próprios dados.
-10. Até cada área ser construída, só os administradores lá chegam. Permissões cujo ecrã ainda não existe ficam guardadas e notam-se depois.
-11. Default employees começa só com "ver os próprios dados".
+1. Permissões de origem. Employee: ver os próprios dados. Supervisor: vê quem trabalha nas suas lojas, dados pessoais só os seus. Store Manager: nas suas lojas, adicionar, ver e editar dados pessoais, mudar o email, ver antigos e dar saída; não importa, não exporta, não edita em massa.
+2. Visibility ganha "Only themselves" (a Factorial não a tem e o Employee precisa). O âmbito de uma permissão nunca passa de quem a função vê.
+3. "Can add or remove admins" e editar funções: só o Administrator, como na Personio; não aparece nas outras funções.
+4. Ganha/perde: uma linha por pessoa afetada; função sem ninguém grava logo; vale também para mudar de função, lojas, exceções e administrador.
+5. Histórico: botão History na lista de funções, só administradores, com filtros por data, função, pessoa e tipo de mudança, e "See details". Não se edita nem apaga.
+6. External users: quem entra no sistema sem ser empregado (ex.: contabilista). Não aparece em People e não tem PIN. Só se podem juntar quando houver convites (parte B).
+7. Owner, Manager e Staff (vazios) saem da lista e ficam guardados. Todos os administradores podem fazer e tirar outros (sai `can_grant_admin`).
+
+### Fontes
+Lido: rippling.com/products/it/platform/permissions · bamboohr.com/product-updates/access-level-history · ajuda da Factorial e da Toast. Só por resumo da pesquisa (as páginas recusam leitura automática): ajuda da Deputy (artigos 4658199944847, 12348480901647, 4788507735183) e da Personio (29339334542109, 115005971085, 35246604125853). Por confirmar: as colunas de contagem na Personio; na Deputy, a função de origem de quem entra.
 
 ## Já decidido e construído na parte A (mantém-se)
 
