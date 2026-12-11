@@ -395,6 +395,19 @@ try {
   await como('pin', async () => verifica((await tenta('select my_access() as a')).linhas[0].a.length === 0, '[pin] quem sai da equipa perde o acesso'));
   verifica((await pin('jose', '482915', 'ip2')).status === 'wrong', '[pin] …e o PIN deixa de abrir');
 
+  // ============================================================ línguas
+  await como('donoA', async () => {
+    verifica((await tenta(`select set_my_language('${E.A}', 'pt')`)).ok, '[línguas] cada pessoa escolhe a sua');
+    const a = (await tenta('select my_access() as a')).linhas[0].a[0];
+    verifica(a.language === 'pt' && a.company_language === 'en', '[línguas] a app recebe a da pessoa e a da empresa');
+    verifica(!(await tenta(`select set_my_language('${E.A}', 'xxx')`)).ok, '[línguas] código inválido é recusado');
+    await tenta(`select set_my_language('${E.B}', 'pt')`);
+    await q('reset role');
+    verifica((await q(`select count(*)::int as n from members where language is not null`)).rows[0].n === 1, '[línguas] só muda a da própria pessoa');
+  });
+  await como('staffA', async () => verifica(!(await tenta(`update companies set language = 'pt' where id = '${E.A}' returning id`)).linhas.length, '[línguas] staff não muda a da empresa'));
+  await como('adminA', async () => verifica((await tenta(`update companies set language = 'pt' where id = '${E.A}' returning id`)).linhas.length === 1, '[línguas] o administrador muda a da empresa'));
+
   // ================================================== rasto e auditoria
   await como('staffA', async () => {
     const r = await tenta(`insert into cash_transactions (company_id, store_id, type, amount_cents, created_by, created_at) values ($1, $2, 'in', 1, $3, '2000-01-01') returning id, created_by, created_at`, [E.A, L.A, U.adminA]);

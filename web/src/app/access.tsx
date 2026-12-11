@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from "react"
 
+import { setLanguage, takePicked } from "@/i18n"
 import { supabase } from "@/lib/supabase"
 
 type Level = "" | "read" | "write"
@@ -12,6 +13,8 @@ export type Access = {
   company_id: string
   company_name: string
   branding: Branding
+  company_language: string
+  language: string | null
   name: string
   role: "admin" | "owner" | "manager" | "staff"
   areas: Record<string, Level>
@@ -55,6 +58,20 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
       if (!alive) return
       if (error) return setState({ status: "failed" })
       const first = (data as Access[])[0]
+      if (first) {
+        // Chosen on the sign-in page a moment ago: from now on it is theirs.
+        const picked = takePicked()
+        if (picked && picked !== first.language) {
+          first.language = picked
+          void supabase
+            .rpc("set_my_language", {
+              p_company: first.company_id,
+              p_language: picked,
+            })
+            .then()
+        }
+        setLanguage(first.language ?? first.company_language)
+      }
       applyBranding(first?.branding)
       setState(
         first ? { status: "ready", access: first } : { status: "noAccess" }

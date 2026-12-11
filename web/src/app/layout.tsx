@@ -9,6 +9,7 @@ import {
 import { Link, Navigate, Outlet, useLocation } from "react-router"
 
 import { useAccess, useAccessState } from "@/app/access"
+import { LanguageMenu } from "@/components/language"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -157,6 +158,7 @@ function SideMenu() {
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start">
+                <LanguageMenu />
                 <DropdownMenuItem onSelect={() => void signOut()}>
                   <LogOut />
                   {t("common.signOut")}

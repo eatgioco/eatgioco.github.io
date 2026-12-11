@@ -16,6 +16,7 @@ vi.mock("@/config/app", () => ({
   BASE_PATH: "/app",
 }))
 import { App } from "./app"
+import { setLanguage } from "@/i18n"
 import { normalize, whatsappHref } from "@/lib/contacts"
 import { supabase } from "@/lib/supabase"
 
@@ -27,12 +28,19 @@ const b64 = (o: object) =>
 const exp = Math.floor(Date.now() / 1000) + 3600
 const jwt = `${b64({ alg: "HS256" })}.${b64({ sub: "u1", exp, role: "authenticated" })}.${b64({})}`
 const user = { id: "u1", aud: "authenticated", email: "a@b.pt" }
+// jsdom lacks these; the Radix select asks for them.
+Element.prototype.scrollIntoView = () => {}
+Element.prototype.hasPointerCapture = () => false
 let role = "manager"
 let pinAnswer: [number, object] = [
   200,
   { access_token: jwt, refresh_token: "r" },
 ]
 let passwordOk = true
+let companyLanguage = "pt"
+let myLanguage: string | null = null
+const sessions = (s: Storage) =>
+  Object.keys(s).filter((k) => k.startsWith("sb-")).length
 let calls: { method: string; url: string; body: string }[] = []
 const account = (o: object) => ({
   person_id: "p0",
@@ -62,14 +70,17 @@ const accounts = [
 const areas = () =>
   role === "staff"
     ? { suppliers: "read", team: "read" }
-    : { suppliers: "write", team_sensitive: role === "admin" ? "write" : "" }
+    : { suppliers: "write", settings: role === "admin" ? "write" : "read" }
 
 beforeEach(() => {
   calls = []
   role = "manager"
+  companyLanguage = "pt"
+  myLanguage = null
+  setLanguage("pt")
   passwordOk = true
   pinAnswer = [200, { access_token: jwt, refresh_token: "r" }]
-  history.replaceState(null, "", "/app/entrar")
+  history.replaceState(null, "", "/app/sign-in")
   vi.stubGlobal("matchMedia", () => ({
     matches: false,
     addEventListener() {},
@@ -107,11 +118,21 @@ beforeEach(() => {
             company_id: "c1",
             company_name: "GIOCO",
             branding: { accent: "teal" },
+            company_language: companyLanguage,
+            language: myLanguage,
             name: "Ana",
             role,
             areas: areas(),
           },
         ])
+      if (url.includes("/rpc/set_my_language")) {
+        myLanguage = JSON.parse(body).p_language
+        return json(204, null)
+      }
+      if (url.includes("/rest/v1/companies")) {
+        companyLanguage = JSON.parse(body).language
+        return json(200, [{ id: "c1" }])
+      }
       if (url.includes("/rpc/admin_accounts")) return json(200, accounts)
       if (url.includes("/rpc/create_staff_account"))
         return body.includes("Repetida")
@@ -174,10 +195,10 @@ async function signInByEmail() {
 }
 
 test("sem sessão, qualquer página vai dar à entrada", async () => {
-  history.replaceState(null, "", "/app/contactos")
+  history.replaceState(null, "", "/app/contacts")
   render(<App />)
   await screen.findByRole("heading", { name: "Entrar" })
-  expect(location.pathname).toBe("/app/entrar")
+  expect(location.pathname).toBe("/app/sign-in")
   expect(calls.some((c) => c.url.includes("/rest/v1/suppliers"))).toBe(false)
 })
 
@@ -199,7 +220,7 @@ test("entra por email, vê os contactos e a cor da empresa; nunca pede dados ban
   )
   await userEvent.type(screen.getByRole("searchbox"), "agua")
   expect(screen.queryByText("Makro")).toBeNull()
-  expect(localStorage.length).toBe(1)
+  expect(sessions(localStorage)).toBe(1)
 })
 
 test("palavra-passe errada", async () => {
@@ -216,7 +237,7 @@ test("staff entra por PIN, só lê, e a sessão acaba ao fechar o browser", asyn
   await userEvent.type(screen.getByLabelText("PIN (6 números)"), "482915")
   await userEvent.click(screen.getByRole("button", { name: "Entrar" }))
   await screen.findByText("Makro")
-  expect(localStorage.length).toBe(0)
+  expect(sessions(localStorage)).toBe(0)
   await userEvent.click(screen.getByRole("tab", { name: /Emergências/ }))
   expect(
     await screen.findByText("112", { selector: '[data-slot="card-title"]' })
@@ -292,10 +313,10 @@ test.each(["manager", "staff"])(
     await signInByEmail()
     await screen.findByText("Makro")
     cleanup()
-    history.replaceState(null, "", "/app/contas")
+    history.replaceState(null, "", "/app/accounts")
     render(<App />)
     await screen.findByText("Makro")
-    expect(location.pathname).toBe("/app/contactos")
+    expect(location.pathname).toBe("/app/contacts")
     expect(calls.some((c) => c.url.includes("admin_accounts"))).toBe(false)
   }
 )
@@ -377,6 +398,72 @@ test("contas: criar uma pessoa nova e dar conta a quem já é da equipa", async 
     p_person: "p3",
     p_pin: "593826",
   })
+})
+
+test("sem escolha nenhuma, tudo nasce em inglês", async () => {
+  setLanguage(null)
+  companyLanguage = "en"
+  role = "admin"
+  render(<App />)
+  await screen.findByRole("heading", { name: "Sign in" })
+  expect(document.documentElement.lang).toBe("en")
+  await userEvent.type(
+    screen.getByLabelText("Email", { selector: "input" }),
+    "a@b.pt"
+  )
+  await userEvent.type(screen.getByLabelText("Password"), "segredo-longo")
+  await userEvent.click(screen.getByRole("button", { name: "Sign in" }))
+  await screen.findByRole("heading", { name: "Contacts" })
+  await userEvent.click(screen.getByRole("link", { name: "Accounts" }))
+  await screen.findByText("Deactivated")
+})
+
+test("a língua da pessoa ganha à da empresa; escolher grava", async () => {
+  companyLanguage = "en"
+  myLanguage = "pt"
+  role = "admin"
+  await signInByEmail()
+  await screen.findByRole("heading", { name: "Contactos" })
+  const choose = async (menu: string, item: string) => {
+    await userEvent.click(screen.getByRole("button", { name: /Ana/ }))
+    await userEvent.click(await screen.findByRole("menuitem", { name: menu }))
+    await userEvent.click(
+      await screen.findByRole("menuitemradio", { name: item })
+    )
+  }
+  await choose("O meu idioma", "O da empresa")
+  await screen.findByRole("heading", { name: "Contacts" })
+  expect(sent("set_my_language")).toEqual([
+    { p_company: "c1", p_language: null },
+  ])
+  await choose("Company language", "Português")
+  await screen.findByRole("heading", { name: "Contactos" })
+  expect(companyLanguage).toBe("pt")
+})
+
+test("a língua escolhida na entrada fica a ser a da pessoa", async () => {
+  companyLanguage = "en"
+  setLanguage("en")
+  render(<App />)
+  await userEvent.click(
+    await screen.findByRole("combobox", { name: "Language" })
+  )
+  await userEvent.click(
+    await screen.findByRole("option", { name: "Português" })
+  )
+  cleanup()
+  await signInByEmail()
+  await screen.findByRole("heading", { name: "Contactos" })
+  expect(sent("set_my_language")).toEqual([
+    { p_company: "c1", p_language: "pt" },
+  ])
+})
+
+test("os endereços antigos continuam a abrir", async () => {
+  history.replaceState(null, "", "/app/entrar")
+  render(<App />)
+  await screen.findByRole("heading", { name: "Entrar" })
+  expect(location.pathname).toBe("/app/sign-in")
 })
 
 test("link do email só se gasta quando a pessoa carrega no botão", async () => {

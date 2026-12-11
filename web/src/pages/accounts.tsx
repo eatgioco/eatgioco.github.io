@@ -43,7 +43,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { t, type TextKey } from "@/i18n"
+import { locale, t, type TextKey } from "@/i18n"
 import { normalize } from "@/lib/contacts"
 import { callWorker, supabase } from "@/lib/supabase"
 import { useLoad } from "@/lib/use-load"
@@ -64,10 +64,11 @@ const STATUSES = ["active", "inactive", "none"] as const
 const statusOf = (a: Account): (typeof STATUSES)[number] =>
   !a.member_id ? "none" : a.active ? "active" : "inactive"
 
-const when = new Intl.DateTimeFormat("pt-PT", {
-  dateStyle: "short",
-  timeStyle: "short",
-})
+const when = (iso: string) =>
+  new Intl.DateTimeFormat(locale(), {
+    dateStyle: "short",
+    timeStyle: "short",
+  }).format(new Date(iso))
 
 // What the database answers when it refuses.
 const REFUSALS: Record<string, TextKey> = {
@@ -245,7 +246,7 @@ function AccountRow({
       </TableCell>
       <TableCell>
         {a.last_sign_in_at
-          ? when.format(new Date(a.last_sign_in_at))
+          ? when(a.last_sign_in_at)
           : a.role
             ? t("accounts.never")
             : nothing}

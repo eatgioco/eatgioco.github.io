@@ -15,6 +15,7 @@ import { Input } from "@/components/ui/input"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { BASE_PATH } from "@/config/app"
 import routes from "@/config/routes.json"
+import { LanguageSelect } from "@/components/language"
 import { t, type TextKey } from "@/i18n"
 import { signInWithPassword, signInWithPin, supabase } from "@/lib/supabase"
 
@@ -54,6 +55,7 @@ export function SignInPage() {
           </Tabs>
         </CardContent>
       </Card>
+      <LanguageSelect />
     </main>
   )
 }

@@ -48,7 +48,7 @@ printf '{"branch":"%s","commit":"%s"}\n' "${CF_PAGES_BRANCH:-}" "${CF_PAGES_COMM
 npm --prefix web ci --no-audit --no-fund
 npm --prefix web run check
 cp -R web/dist "$SAIDA/app"
-for rota in $(node -p "Object.values(require('./web/src/config/routes.json')).join(' ')"); do
+for rota in $(node -p "[...Object.values(require('./web/src/config/routes.json')), ...Object.keys(require('./web/src/config/old-routes.json'))].join(' ')"); do
   cp "$SAIDA/app/index.html" "$SAIDA/app/$rota.html"
 done
 

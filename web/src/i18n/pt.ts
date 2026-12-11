@@ -1,5 +1,7 @@
-// Every text of the app, in Portuguese. Another language is another file with the same keys.
-export const pt = {
+import type { TextKey } from "."
+
+// Portuguese. Same keys as en.ts: a missing or extra one does not build.
+export const pt: Record<TextKey, string> = {
   "app.name": "Backhouse OS",
   "common.close": "Fechar",
   "common.cancel": "Cancelar",
@@ -15,6 +17,11 @@ export const pt = {
   "error.save": "Não ficou guardado. Verifica a ligação e tenta de novo.",
   "error.forbidden": "Não tens permissão para fazer isto.",
   "error.setup": "Falta acabar de configurar a ligação à base de dados.",
+
+  "language.label": "Idioma",
+  "language.mine": "O meu idioma",
+  "language.default": "O da empresa",
+  "language.company": "Idioma da empresa",
 
   "signIn.title": "Entrar",
   "signIn.tabEmail": "Email",
@@ -50,7 +57,6 @@ export const pt = {
   "password.weak": "Essa palavra-passe é fácil de adivinhar. Escolhe outra.",
   "password.same": "A palavra-passe nova tem de ser diferente da antiga.",
   "password.submit": "Guardar palavra-passe",
-  "password.confirmTitle": "Confirma o convite",
   "password.confirm": "Continuar",
   "password.invalid":
     "Este link já foi usado ou passou do prazo. Pede outro em «Esqueci-me da palavra-passe».",
@@ -154,4 +160,4 @@ export const pt = {
   "role.owner": "Dono",
   "role.manager": "Gerente",
   "role.staff": "Staff",
-} as const
+}

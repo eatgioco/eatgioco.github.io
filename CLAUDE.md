@@ -2015,8 +2015,14 @@ Publicado em `backhouse-os.pages.dev/app/` (a Cloudflare corre `scripts/monta-si
 - **Vite + TypeScript + Tailwind + shadcn/ui** (a exceção a "sem frameworks, sem build" vale só para `web/`).
   `cd web && npm run check` = regras + testes + montagem.
 - **Design: ninguém decide nada sem o Manel.** Só o aspeto de base do shadcn/ui. Cores, letras e espaçamentos SÓ em
-  `web/src/theme/tokens.css`; textos SÓ em `web/src/i18n/pt.ts` (`t("chave")`; o eslint recusa texto ou cor nas
+  `web/src/theme/tokens.css`; textos SÓ em `web/src/i18n/` (`t("chave")`; o eslint recusa texto ou cor nas
   páginas); logótipo e cor de destaque de cada empresa em `companies.branding` (`logo_url`, `accent`, `accent_foreground`).
+- **Línguas (12/2026)**: o ecrã nasce em **inglês** (`i18n/en.ts` manda nas chaves); `i18n/pt.ts` é a tradução, e uma
+  chave a mais ou a menos não monta. `companies.language` = a da empresa (por omissão `en`); `members.language` = a da
+  pessoa, que ganha (`set_my_language`). Datas e números com `locale()`. Endereços em inglês; os antigos em
+  `config/old-routes.json` (só `palavra-passe` fica, por estar registada no Supabase).
+- **Página de administrador**: estrutura do Shadcn Admin (menu ao lado), só para o papel `admin`; as funções da base
+  de dados confirmam-no com `gioco.must_be_admin()`. Uma conta é uma linha de `members`; desativar é `active=false`.
 - **Página nova**: componente em `web/src/pages/`, rota em `web/src/app/app.tsx` e endereço em
   `web/src/config/routes.json` (a Cloudflare serve um ficheiro por endereço).
 - **Entrada**: email + palavra-passe (Supabase Auth; só por convite) para dono e gerentes; nome + PIN para o staff.
