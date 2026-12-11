@@ -108,6 +108,44 @@ Substituem o que acima disser o contrário. Dos desenhos combinados só contam a
 
 **Ainda por fazer na parte B:** página da pessoa (passo 3), utilizadores externos, recuperar palavra-passe e PIN.
 
+### Parte B: correções e passo 3 (decisões do Manel, 11/12/2026)
+
+Os **15 desenhos aprovados** (OneDrive, "Backhouse OS - desenhos aprovados 11-12", só leitura) são a especificação: organização, títulos, números, subtítulos, campos, controlos, ordem, botões e tamanho das janelas. Cores e letras continuam as de base do shadcn/ui. Se algo nos desenhos não for possível ou não fizer sentido, perguntar antes de mudar. Substitui o que acima disser o contrário.
+
+**Add person (desenhos 03a a 03e):** título "Add person" no topo da coluna das secções; secções numeradas, cada uma com título e subtítulo ("Required to create the person"; as outras "Optional"; Access: "How the person gets into the OS"); "Copy from another person" sempre em General information (preenche função, lojas e acessos, que se podem mudar); "Phone (if no email)" sem asterisco; Stores numa caixa com etiquetas, como Role; janela mais larga e arejada, sempre do mesmo tamanho. **Os campos de HR details e Agreement fazem-se já** (não na parte D): HR details = ID number, NIF, NISS, IBAN, Address, Emergency contact (aparecem com "Me, now"); Agreement = Contract type, Weekly hours, Gross pay, Meal allowance. Com "The person, when accepting", a pessoa preenche a ficha de RH na página do convite.
+
+**Lista (02a, 02b):** pesquisa é um ícone que abre a caixa; People e Roles são separadores sublinhados; sai "Validade do convite" do ⋮ (o convite dura **7 dias fixos**); o ⋮ não aparece enquanto não tiver nada. As datas do convite ficam por baixo do estado; quem saiu (Deactivated) não aparece na lista normal.
+
+**Regras confirmadas:** quem não é administrador só dá acessos iguais ou menores do que os seus, e só nas suas lojas; a função Administrator não se dá no Add person, só depois na página da pessoa; o tipo de um campo personalizado não muda depois de criado.
+
+**Edição em massa (base: Factorial "Bulk Edit"; menu: Personio e Deputy; desenhos 02a, 02b, 04):** ao escolher pessoas, barra por cima da tabela com "N selected", "Edit in table", menu "Actions" e "Clear". Actions: Send invitation, Resend invitation, Change role, Add to store, Export selected e, separado no fim, Deactivate (inativo até à parte C). "Edit in table" abre uma grelha tipo Excel: Filter, Sort e Columns; colar de outra folha de cálculo; arrastar um valor para as células de baixo; células mudadas em destaque até gravar; "Cancel" e "Save changes"; a coluna Employee é só de leitura. Columns agrupadas pelas secções do Add person (General, HR details, Agreement, Custom fields), só com campos que existem. **Sem "Find and replace".**
+
+**Página de cada pessoa (base: Factorial; comparados Personio, Deputy, 7shifts e BambooHR; desenhos 06a a 06e e 07):**
+- Topo: "Organization › Nome ▾" (salta para outra pessoa) e, à direita, setas anterior/seguinte com "3/12".
+- Cabeçalho: iniciais, nome, "função · lojas"; à direita "Enter as this person" (Personio) e ⋯ com as mesmas ações do ⋯ da lista.
+- Se não aceitou o convite: aviso com a data do último envio, a data em que expira e "Resend invitation".
+- Separadores, por esta ordem: Overview, HR details, Agreement, Documents, Items handed over, Login and security (7shifts), Notes (Deputy). "Custom fields" só com pelo menos um campo. Todos aparecem, mesmo vazios.
+- Overview vazio por agora (monta-se mais tarde com o Manel; sem cartões).
+- Coluna "Details" à direita: email (com copiar), telefone, função, lojas, data de entrada.
+- Editar (Factorial): lápis em cada campo → editável com "Cancel" e "Save"; o lápis só aparece a quem pode mudar esse campo.
+- Documents: "Upload" e lista com data. Os ficheiros ficam no **SharePoint** e abrem dentro do OS pelo Worker. **Antes de criar ou ligar qualquer coisa, propor ao Manel a pasta e a permissão mínima do programa e esperar pelo sim** (ainda sem resposta: Upload inativo).
+- Items handed over: "Add item"; cada item com a data de entrega e "Mark as returned"; devolvido mostra "Returned" e a data.
+- Login and security: Change email, Resend invitation, Force new password, Generate new PIN, Sign out everywhere, Deactivate. Enter as this person, Force new password, Sign out everywhere e Deactivate aparecem já, inativos, até à parte C.
+- Notes: "Add note" e lista com autor e data.
+- **Na própria página:** tudo sobre si, exceto Notes e os controlos da conta; muda os seus dados de HR details (Factorial); o resto só quem gere; em vez de Login and security, só muda a sua palavra-passe e o seu PIN.
+
+**Permissões novas (base: Factorial e Personio), na página de funções:** ver e carregar documentos; ver e escrever notas; registar itens entregues; editar em tabela (já existia como "Edit employees in bulk"). Administrator: tudo. Employee: só os seus documentos e os seus itens, e não vê notas. Supervisor e Store Manager: começam desligados.
+
+**Como ficou (a confirmar pelo Manel):**
+- O ⋯ não aparece na linha da própria pessoa: ninguém muda os seus próprios acessos (nem se desativa a si próprio).
+- As exceções de cada pessoa passaram para o ⋯ (lista e página), como "Exceptions"; tornar alguém administrador é mudar a função para Administrator (lápis da função na página, ou Change role).
+- Tipos de contrato: Permanent, Fixed term, Uncertain term, Internship, Service provider (sem termo, termo certo, termo incerto, estágio, prestação de serviços).
+- Os separadores que a pessoa não tem permissão para ver não aparecem (ex.: Notes para quem não tem a permissão; HR details para quem não vê dados pessoais).
+- O email com que se entra é mudado por quem tem a permissão, nunca o da própria pessoa (um erro deixava-a sem entrar).
+- Cada pessoa chega à sua página pelo menu do seu nome ("My page").
+- O convite antigo deixa de valer quando muda o email (ou o telefone, se não tiver email).
+- NIF (9 dígitos), NISS (11) e IBAN (com dígito de controlo) são validados.
+
 **C. Controlo**
 - Desativar na hora (sai de todos os aparelhos), obrigar a escolher palavra-passe nova, gerar PIN novo, mudar função, lojas, acessos e email.
 - **Entrar na conta da pessoa** sem saber a palavra-passe, com barra visível só para o administrador. A pessoa não é avisada; fica registado "Manel, em nome de X". Nesse modo não se muda a palavra-passe, o PIN nem o email dela. Convém as regras internas dizerem que isto existe.

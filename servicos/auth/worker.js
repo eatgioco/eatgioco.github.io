@@ -1,7 +1,7 @@
 // Sign-in Worker of the new OS.
 //   POST /pin    { name, pin }                              → a Supabase session for the staff
 //   POST /invite/open   { token }  → what the invitation page shows
-//   POST /invite/accept { token }  → spends the invitation: the PIN (seen once) and, with email, a session
+//   POST /invite/accept { token, details }  → keeps the HR details the person filled in and spends the invitation: the PIN (seen once) and, with email, a session
 // The PIN is checked inside the database (pin_sign_in), which also counts the attempts. The
 // Supabase secret key lives only in this Worker. Answers carry codes; the texts are the app's.
 import { SITE_ORIGIN, isSiteOrigin } from '../../config/product.mjs';
@@ -93,7 +93,9 @@ async function openInvite({ token }, env) {
   return i ? [200, i] : [410, { error: 'invalid' }];
 }
 
-async function acceptInvite({ token }, request, env) {
+async function acceptInvite({ token, details = null }, request, env) {
+  if (details !== null && (typeof details !== 'object' || Array.isArray(details) || Object.values(details).some((v) => typeof v !== 'string')))
+    return [400, { error: 'invalid' }];
   const hash = await inviteHash(token);
   const i = hash && await must(supabase(env, '/rest/v1/rpc/invite_open', { p_hash: hash }), 'invite_open');
   if (!i) return [410, { error: 'invalid' }];
@@ -108,7 +110,8 @@ async function acceptInvite({ token }, request, env) {
     const made = await supabase(env, '/auth/v1/admin/users', { email: i.email, email_confirm: true });
     if (!made.ok && made.code !== 'email_exists') throw new Error(`create user: ${made.status} ${made.code || ''}`);
   }
-  const r = await must(supabase(env, '/rest/v1/rpc/invite_accept', { p_hash: hash, p_user: user }), 'invite_accept');
+  const r = await must(supabase(env, '/rest/v1/rpc/invite_accept', { p_hash: hash, p_user: user, p_details: details }), 'invite_accept');
+  if (r.status.startsWith('invalid_')) return [422, { error: r.status }]; // what they wrote; nothing was spent
   if (r.status !== 'ok') return [r.status === 'sign_in' ? 401 : 410, { error: r.status }];
   // Already accepted: without a session the person still signs in, with a new password.
   const session = i.email && !user ? await sessionOf(env, i.email).catch((e) => console.error(e.message)) : null;

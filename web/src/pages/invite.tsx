@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { useNavigate } from "react-router"
 
 import { useAccessState } from "@/app/access"
+import { FieldInput } from "@/components/field-input"
 import { LoadFailed, Loading } from "@/components/status"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -14,6 +15,8 @@ import {
 import { Input } from "@/components/ui/input"
 import routes from "@/config/routes.json"
 import { setLanguage, t, type TextKey } from "@/i18n"
+import { refusal } from "@/lib/permissions"
+import { fieldName, fieldsOf } from "@/lib/person"
 import {
   callWorker,
   signInWithPassword,
@@ -31,9 +34,7 @@ type Invitation = {
   hr: boolean
   has_account: boolean
 }
-// "hr" comes with the HR details: until there are fields, the step is skipped.
-const HR_READY = false
-type Step = "accept" | "hr" | "pin"
+type Step = "hr" | "accept" | "pin"
 
 // Outside the page: signing in may draw every page again, and the PIN is seen only once.
 type Accepted = {
@@ -57,7 +58,9 @@ export function InvitePage() {
     Invitation | "invalid" | undefined
   >(start?.invitation)
   const [failed, setFailed] = useState(false)
-  const [step, setStep] = useState<Step>(start?.done ? "pin" : "accept")
+  const [step, setStep] = useState<Step>(start?.done ? "pin" : "hr")
+  const [details, setDetails] = useState<Record<string, string>>({})
+  const [wrong, setWrong] = useState<TextKey>()
   const [turn, setTurn] = useState(0)
 
   useEffect(() => {
@@ -89,7 +92,17 @@ export function InvitePage() {
   const accept = (i: Invitation, bearer?: string) => {
     const run = async (): Promise<TextKey | undefined> => {
       if (accepted?.token === token) return
-      const r = await callWorker("/invite/accept", { token }, bearer)
+      const r = await callWorker(
+        "/invite/accept",
+        { token, details: i.hr ? details : null },
+        bearer
+      )
+      // Something they wrote: back to the form, the invitation is still there.
+      if (r.error?.startsWith("invalid_")) {
+        setWrong(refusal(r.error))
+        setStep("hr")
+        return refusal(r.error)
+      }
       if (!r.ok) return r.error === "invalid" ? "invite.invalid" : "error.save"
       const a: Accepted = {
         token,
@@ -107,9 +120,9 @@ export function InvitePage() {
     accepting = going
     return going
   }
-  const after = (i: Invitation) => {
+  const after = () => {
     if (accepted) accepted.done = true
-    setStep(i.hr && HR_READY ? "hr" : "pin")
+    setStep("pin")
   }
   const finish = (signedIn: boolean) => {
     accepted = undefined
@@ -152,11 +165,48 @@ export function InvitePage() {
       </Page>
     )
   const i = invitation
+  if (i.hr && step === "hr")
+    return (
+      <Page heading={t("invite.title", { company: i.company })}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            setWrong(undefined)
+            setStep("accept")
+          }}
+        >
+          <h2 className="font-medium">{t("add.hr")}</h2>
+          {fieldsOf("hr").map((f) => (
+            <Field key={f.key}>
+              <FieldLabel htmlFor={"hr-" + f.key}>{fieldName(f)}</FieldLabel>
+              <FieldInput
+                field={f}
+                id={"hr-" + f.key}
+                value={details[f.key] ?? ""}
+                onChange={(v) => setDetails((d) => ({ ...d, [f.key]: v }))}
+              />
+            </Field>
+          ))}
+          {wrong && <FieldError>{t(wrong)}</FieldError>}
+          <Button type="submit">{t("add.next")}</Button>
+        </form>
+      </Page>
+    )
   return (
     <Page heading={t("invite.title", { company: i.company })}>
       <div className="flex flex-col gap-4">
         <p>{i.name}</p>
         {i.email && <p className="text-muted-foreground">{i.email}</p>}
+        {i.hr && (
+          <Button
+            variant="outline"
+            className="self-start"
+            onClick={() => setStep("hr")}
+          >
+            {t("add.back")}
+          </Button>
+        )}
         {i.email && i.has_account ? (
           <AccountForm
             email={i.email}
@@ -164,7 +214,7 @@ export function InvitePage() {
               const { data } = await supabase.auth.getSession()
               return accept(i, data.session?.access_token)
             }}
-            onDone={() => after(i)}
+            onDone={after}
           />
         ) : i.email ? (
           <PasswordForm
@@ -173,10 +223,10 @@ export function InvitePage() {
               if (refused) return refused
               if (!accepted?.session) return "signIn.unavailable"
             }}
-            onSaved={() => after(i)}
+            onSaved={after}
           />
         ) : (
-          <JustAccept accept={() => accept(i)} onDone={() => after(i)} />
+          <JustAccept accept={() => accept(i)} onDone={after} />
         )}
       </div>
     </Page>

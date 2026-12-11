@@ -4,6 +4,7 @@ import {
   ContactRound,
   ListPlus,
   LogOut,
+  UserRound,
   Users,
   type LucideIcon,
 } from "lucide-react"
@@ -188,6 +189,12 @@ function SideMenu() {
                 </SidebarMenuButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent side="top" align="start">
+                <DropdownMenuItem asChild>
+                  <Link to={"/" + routes.myPage}>
+                    <UserRound />
+                    {t("person.myPage")}
+                  </Link>
+                </DropdownMenuItem>
                 <LanguageMenu />
                 <DropdownMenuItem onSelect={() => void signOut()}>
                   <LogOut />

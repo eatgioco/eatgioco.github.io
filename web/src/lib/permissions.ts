@@ -48,6 +48,8 @@ export type Member = {
   status: Status
   invite: { sent: string; expires: string; failed: string | null } | null
   can_invite: boolean
+  can_bulk: boolean
+  can_deactivate: boolean
   only_pin?: boolean
   exceptions?: Grants
 }
@@ -78,7 +80,7 @@ export type Overview = {
   can_export: boolean
   /** Do I have every store, including the ones created later? */
   all_stores: boolean
-  invite_days: number
+  can_bulk: boolean
   custom_fields: CustomField[]
   views: PeopleView[]
   catalog: Permission[]
@@ -88,8 +90,10 @@ export type Overview = {
 }
 
 export function useOverview(company: string) {
-  return useLoad(
+  return useLoad<Overview | undefined>(
     useCallback(async () => {
+      // Without a company, nothing to load (whoever does not see other people).
+      if (!company) return undefined
       const { data, error } = await supabase.rpc("access_overview", {
         p_company: company,
       })
@@ -180,6 +184,17 @@ const REFUSALS: Record<string, TextKey> = {
   invalid_title: "fields.needsTitle",
   title_taken: "fields.titleTaken",
   needs_options: "fields.needsOptions",
+  invalid_start: "add.invalidStart",
+  invalid_nif: "add.invalidNif",
+  invalid_niss: "add.invalidNiss",
+  invalid_iban: "add.invalidIban",
+  invalid_weekly_hours: "add.invalidHours",
+  invalid_gross_pay: "add.invalidPay",
+  invalid_meal_allowance: "add.invalidMeal",
+  invalid_field: "add.invalidField",
+  invalid_item: "items.invalid",
+  invalid_note: "notes.invalid",
+  invalid_pin: "pin.invalid",
   invalid_view: "views.needsName",
   too_many_views: "views.tooMany",
 }

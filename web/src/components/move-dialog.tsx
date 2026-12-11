@@ -19,15 +19,15 @@ import {
 import { t, type TextKey } from "@/i18n"
 import type { Member, Role } from "@/lib/permissions"
 
-/** Giving someone another role. */
+/** Giving another role, to one person or to several. */
 export function MoveDialog({
-  member,
+  members,
   roles,
   heading,
   onClose,
   onDone,
 }: {
-  member: Member
+  members: Member[]
   roles: Role[]
   heading: TextKey
   onClose: () => void
@@ -40,7 +40,10 @@ export function MoveDialog({
       <DialogContent aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>
-            {member.name}: {t(heading)}
+            {members.length === 1
+              ? members[0].name
+              : t("bulk.selected", { n: members.length })}
+            : {t(heading)}
           </DialogTitle>
         </DialogHeader>
         <Select value={to} onValueChange={setTo}>
@@ -63,7 +66,11 @@ export function MoveDialog({
           <Button
             disabled={busy || !to}
             onClick={() =>
-              send({ type: "move", role: to, members: [member.id] })
+              send({
+                type: "move",
+                role: to,
+                members: members.map((m) => m.id),
+              })
             }
           >
             {t("common.save")}

@@ -1,18 +1,21 @@
-import { X } from "lucide-react"
+import {
+  Clock,
+  Mail,
+  MessageCircle,
+  Plus,
+  X,
+  type LucideIcon,
+} from "lucide-react"
 import { useState } from "react"
 
 import { useAccess } from "@/app/access"
 import { CustomInput } from "@/components/custom-input"
+import { FieldInput } from "@/components/field-input"
 import type { Invite } from "@/components/invite-link"
+import { StoresInput } from "@/components/stores-input"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import {
   Field,
   FieldError,
@@ -20,7 +23,6 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import {
   Select,
   SelectContent,
@@ -39,6 +41,13 @@ import {
   type Overview,
   type Value,
 } from "@/lib/permissions"
+import {
+  ALL_STORES,
+  fieldName,
+  fieldsOf,
+  storeIds,
+  type PersonField,
+} from "@/lib/person"
 import { supabase } from "@/lib/supabase"
 
 const SECTIONS = [
@@ -58,11 +67,24 @@ const NAME: Record<Section, TextKey> = {
   custom: "fields.title",
   access: "add.access",
 }
+const isHr = (key: string) => fieldsOf("hr").some((f) => f.key === key)
+const isAgreement = (key: string) =>
+  fieldsOf("agreement").some((f) => f.key === key)
+const SUBTITLE: Record<Section, TextKey> = {
+  general: "add.general.hint",
+  hr: "add.optional",
+  agreement: "add.optional",
+  items: "add.optional",
+  custom: "add.optional",
+  access: "add.access.hint",
+}
+/** Two columns. */
+const TWO = "grid gap-x-6 gap-y-5 sm:grid-cols-2"
 const WHO_FILLS = ["person", "me", "later"] as const
 const WAYS = ["email", "whatsapp", "none"] as const
 type Way = (typeof WAYS)[number]
 
-// The fields of the HR details and of the agreement come with their own part.
+const ICON = { email: Mail, whatsapp: MessageCircle, none: Clock }
 
 export function AddPerson({
   data,
@@ -84,10 +106,10 @@ export function AddPerson({
   })
   const [copied, setCopied] = useState("")
   const [roleId, setRoleId] = useState("")
-  const [allStores, setAllStores] = useState(false)
-  const [stores, setStores] = useState<string[]>([])
+  const [stores, setStores] = useState("")
   const [exceptions, setExceptions] = useState<Grants>({})
   const [hrBy, setHrBy] = useState<string>("later")
+  const [details, setDetails] = useState<Record<string, string>>({})
   const [items, setItems] = useState<string[]>([])
   const [custom, setCustom] = useState<Record<string, string>>({})
   const [picked, setPicked] = useState<Way>()
@@ -136,8 +158,13 @@ export function AddPerson({
     if (!m) return
     setCopied(id)
     setRoleId(m.role_id ?? "")
-    setAllStores(m.all_stores && data.all_stores)
-    setStores(m.stores)
+    setStores(
+      m.all_stores && data.all_stores
+        ? ALL_STORES
+        : m.stores
+            .filter((id) => data.stores.some((s) => s.id === id))
+            .join(",")
+    )
     setExceptions(m.exceptions ?? {})
   }
 
@@ -151,8 +178,7 @@ export function AddPerson({
     if (!form.email.trim() && !form.phone.trim())
       return stop("general", "add.needsContact")
     if (!role) return stop("general", "person.chooseRole")
-    if (!allStores && stores.length === 0)
-      return stop("general", "add.needsStore")
+    if (!stores) return stop("general", "add.needsStore")
     if (data.custom_fields.some((f) => f.required && !custom[f.id]?.trim()))
       return stop("custom", "common.required")
     setError(undefined)
@@ -162,10 +188,15 @@ export function AddPerson({
       p: {
         ...form,
         role: roleId,
-        all_stores: allStores,
-        stores: allStores ? [] : stores,
+        all_stores: stores === ALL_STORES,
+        stores: storeIds(stores),
         exceptions: real,
         hr_by: hrBy,
+        details: Object.fromEntries(
+          Object.entries(details).filter(
+            ([k, v]) => v.trim() && (hrBy === "me" || !isHr(k))
+          )
+        ),
         items: items.filter((i) => i.trim()),
         custom,
         invite: way !== "none",
@@ -174,7 +205,17 @@ export function AddPerson({
     setBusy(false)
     if (error) {
       const why = refusal(error.message)
-      return why.startsWith("add.") ? stop("general", why) : setError(why)
+      const key = error.message.replace("invalid_", "")
+      return stop(
+        isHr(key)
+          ? "hr"
+          : isAgreement(key)
+            ? "agreement"
+            : why.startsWith("add.")
+              ? "general"
+              : section,
+        why
+      )
     }
     onAdded(added.token ? added : undefined)
   }
@@ -182,7 +223,12 @@ export function AddPerson({
   const text = (
     key: keyof typeof form,
     label: TextKey,
-    { type = "text", required = false, max = 80 } = {}
+    {
+      type = "text",
+      required = false,
+      max = 80,
+      placeholder = undefined as TextKey | undefined,
+    } = {}
   ) => (
     <Field>
       <FieldLabel htmlFor={"add-" + key}>
@@ -194,86 +240,84 @@ export function AddPerson({
         type={type}
         autoComplete="off"
         maxLength={max}
+        placeholder={placeholder && t(placeholder)}
         value={form[key]}
         onChange={(e) => setForm({ ...form, [key]: e.target.value })}
       />
     </Field>
   )
-  const check = (
-    id: string,
-    label: string,
-    on: boolean,
-    set: (on: boolean) => void
-  ) => (
-    <Field orientation="horizontal" key={id}>
-      <Checkbox id={id} checked={on} onCheckedChange={(v) => set(v === true)} />
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+  const detail = (f: PersonField) => (
+    <Field key={f.key}>
+      <FieldLabel htmlFor={"add-" + f.key}>{fieldName(f)}</FieldLabel>
+      <FieldInput
+        field={f}
+        id={"add-" + f.key}
+        value={details[f.key] ?? ""}
+        onChange={(v) => setDetails((d) => ({ ...d, [f.key]: v }))}
+      />
     </Field>
   )
 
   const body: Record<Section, () => React.ReactNode> = {
     general: () => (
       <FieldGroup>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className={TWO}>
           {text("first_name", "add.first", { required: true })}
           {text("last_name", "add.last", { required: true })}
           {text("email", "add.email", { type: "email", max: 200 })}
           {text("phone", "add.phone", {
             type: "tel",
-            required: !form.email.trim(),
             max: 25,
+            placeholder: "add.phonePlaceholder",
           })}
         </div>
-        {others.length > 0 && (
-          <Field>
-            <FieldLabel htmlFor="add-copy">{t("add.copy")}</FieldLabel>
-            <Select value={copied} onValueChange={copy}>
-              <SelectTrigger id="add-copy">
-                <SelectValue placeholder={t("person.choose")} />
-              </SelectTrigger>
-              <SelectContent>
-                {others.map((m) => (
-                  <SelectItem key={m.id} value={m.id}>
-                    {m.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
         <Field>
-          <FieldLabel htmlFor="add-role">{t("person.role")} *</FieldLabel>
-          <Select value={roleId} onValueChange={setRoleId}>
-            <SelectTrigger id="add-role">
-              <SelectValue placeholder={t("person.chooseRole")} />
+          <FieldLabel htmlFor="add-copy">{t("add.copy")}</FieldLabel>
+          <Select
+            value={copied}
+            onValueChange={copy}
+            disabled={others.length === 0}
+          >
+            <SelectTrigger id="add-copy">
+              <SelectValue placeholder={t("add.choosePerson")} />
             </SelectTrigger>
             <SelectContent>
-              {roles.map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.name}
+              {others.map((m) => (
+                <SelectItem key={m.id} value={m.id}>
+                  {m.name}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </Field>
-        <section className="flex flex-col gap-3">
-          <h3 className="text-sm font-medium">{t("person.stores")} *</h3>
-          {data.all_stores &&
-            check(
-              "add-all-stores",
-              t("person.allStores"),
-              allStores,
-              setAllStores
-            )}
-          {!allStores &&
-            data.stores.map((s) =>
-              check("add-store-" + s.id, s.name, stores.includes(s.id), (on) =>
-                setStores(
-                  on ? [...stores, s.id] : stores.filter((x) => x !== s.id)
-                )
-              )
-            )}
-        </section>
+        <div className={TWO}>
+          <Field>
+            <FieldLabel htmlFor="add-role">{t("person.role")} *</FieldLabel>
+            <Select value={roleId} onValueChange={setRoleId}>
+              <SelectTrigger id="add-role">
+                <SelectValue placeholder={t("person.chooseRole")} />
+              </SelectTrigger>
+              <SelectContent>
+                {roles.map((r) => (
+                  <SelectItem key={r.id} value={r.id}>
+                    {r.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="add-stores">{t("person.stores")} *</FieldLabel>
+            <StoresInput
+              id="add-stores"
+              label={t("person.stores")}
+              value={stores}
+              onChange={setStores}
+              stores={data.stores}
+              all={data.all_stores}
+            />
+          </Field>
+        </div>
         {Object.keys(real).length > 0 && (
           <section className="flex flex-col gap-3">
             <h3 className="text-sm font-medium">{t("person.exceptions")}</h3>
@@ -314,18 +358,32 @@ export function AddPerson({
             })}
           </section>
         )}
-        {text("start", "add.start", { type: "date" })}
+        <div className={TWO}>
+          {text("start", "add.start", { type: "date" })}
+        </div>
       </FieldGroup>
     ),
     hr: () => (
-      <Choice
-        heading="add.whoFills"
-        value={hrBy}
-        onChange={setHrBy}
-        options={WHO_FILLS.map((w) => ({ id: w, name: `add.hr.${w}` }))}
-      />
+      <FieldGroup>
+        <Field>
+          <FieldLabel>{t("add.whoFills")}</FieldLabel>
+          <Choice
+            name={t("add.whoFills")}
+            value={hrBy}
+            onChange={setHrBy}
+            options={WHO_FILLS.map((w) => ({ id: w, name: `add.hr.${w}` }))}
+          />
+        </Field>
+        {hrBy === "me" && (
+          <div className={TWO}>{fieldsOf("hr").map(detail)}</div>
+        )}
+      </FieldGroup>
     ),
-    agreement: () => null,
+    agreement: () => (
+      <FieldGroup>
+        <div className={TWO}>{fieldsOf("agreement").map(detail)}</div>
+      </FieldGroup>
+    ),
     items: () => (
       <FieldGroup>
         {items.map((item, n) => (
@@ -355,7 +413,8 @@ export function AddPerson({
           className="self-start"
           onClick={() => setItems([...items, ""])}
         >
-          {t("add.addItem")}
+          <Plus />
+          {t("add.addItemHint")}
         </Button>
       </FieldGroup>
     ),
@@ -373,13 +432,14 @@ export function AddPerson({
     ),
     access: () => (
       <Choice
-        heading="add.access"
-        hidden
+        name={t("add.access")}
+        stacked
         value={way}
         onChange={(w) => setPicked(w as Way)}
         options={WAYS.map((w) => ({
           id: w,
           name: `add.access.${w}`,
+          icon: ICON[w],
           disabled: !possible(w),
         }))}
       />
@@ -391,102 +451,127 @@ export function AddPerson({
       <DialogContent
         aria-describedby={undefined}
         // Always the same size: a longer section scrolls inside.
-        className="flex h-[min(44rem,calc(100svh-2rem))] flex-col sm:max-w-5xl"
+        className="flex h-[min(46rem,calc(100svh-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(72rem,calc(100%-2rem))] sm:flex-row"
         onInteractOutside={(e) => e.preventDefault()}
       >
-        <DialogHeader>
-          <DialogTitle>{t("people.add")}</DialogTitle>
-        </DialogHeader>
-        <div className="flex min-h-0 flex-1 flex-col gap-4 sm:flex-row sm:gap-8">
+        <div className="flex shrink-0 flex-col gap-4 p-4 sm:w-72 sm:gap-6 sm:border-r sm:p-6">
+          <DialogTitle className="text-xl">{t("people.add")}</DialogTitle>
           <nav
             aria-label={t("add.sections")}
-            className="flex shrink-0 gap-1 overflow-x-auto sm:w-56 sm:flex-col"
+            className="flex gap-1 overflow-x-auto sm:flex-col"
           >
-            {sections.map((s) => (
+            {sections.map((s, n) => (
               <Button
                 key={s}
                 variant={s === section ? "secondary" : "ghost"}
-                className="justify-start"
+                className="h-10 justify-start gap-3"
                 aria-current={s === section ? "step" : undefined}
+                aria-label={t(NAME[s])}
                 onClick={() => setSection(s)}
               >
+                <Badge variant={s === section ? "default" : "outline"}>
+                  {n + 1}
+                </Badge>
                 {t(NAME[s])}
               </Button>
             ))}
           </nav>
+        </div>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
           <div
             key={section}
-            className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto p-1 sm:pr-4"
+            className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto p-4 sm:p-8"
           >
-            <h2 className="text-sm font-medium">{t(NAME[section])}</h2>
+            <header className="flex flex-col gap-1">
+              <h2 className="text-xl font-semibold">{t(NAME[section])}</h2>
+              <p className="text-muted-foreground">
+                {t(
+                  section === "custom" &&
+                    data.custom_fields.some((f) => f.required)
+                    ? "add.general.hint"
+                    : SUBTITLE[section]
+                )}
+              </p>
+            </header>
             {error && <FieldError>{t(error)}</FieldError>}
             {body[section]()}
           </div>
+          <footer className="flex items-center justify-between gap-2 border-t p-4 sm:px-8">
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                disabled={at === 0}
+                onClick={() => setSection(sections[at - 1])}
+              >
+                {t("add.back")}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={at === sections.length - 1}
+                onClick={() => setSection(sections[at + 1])}
+              >
+                {t("add.next")}
+              </Button>
+            </div>
+            <Button disabled={busy} onClick={submit}>
+              {t(
+                busy
+                  ? "common.saving"
+                  : way === "none"
+                    ? "people.add"
+                    : "add.invite"
+              )}
+            </Button>
+          </footer>
         </div>
-        <DialogFooter className="flex-row items-center justify-between sm:justify-between">
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              disabled={at === 0}
-              onClick={() => setSection(sections[at - 1])}
-            >
-              {t("add.back")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={at === sections.length - 1}
-              onClick={() => setSection(sections[at + 1])}
-            >
-              {t("add.next")}
-            </Button>
-          </div>
-          <Button disabled={busy} onClick={submit}>
-            {t(
-              busy
-                ? "common.saving"
-                : way === "none"
-                  ? "people.add"
-                  : "add.invite"
-            )}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )
 }
 
+/** One of a few, as buttons. */
 function Choice({
-  heading,
-  hidden,
+  name,
+  stacked,
   value,
   onChange,
   options,
 }: {
-  heading: TextKey
-  hidden?: boolean
+  name: string
+  stacked?: boolean
   value: string
   onChange: (v: string) => void
-  options: { id: string; name: TextKey; disabled?: boolean }[]
+  options: {
+    id: string
+    name: TextKey
+    icon?: LucideIcon
+    disabled?: boolean
+  }[]
 }) {
   return (
-    <div className="flex flex-col gap-3">
-      {!hidden && <h3 className="text-sm font-medium">{t(heading)}</h3>}
-      <RadioGroup
-        value={value}
-        onValueChange={onChange}
-        aria-label={t(heading)}
-      >
-        {options.map((o) => (
-          <Field orientation="horizontal" key={o.id}>
-            <RadioGroupItem
-              value={o.id}
-              id={"choice-" + o.id}
-              disabled={o.disabled}
-            />
-            <FieldLabel htmlFor={"choice-" + o.id}>{t(o.name)}</FieldLabel>
-          </Field>
-        ))}
-      </RadioGroup>
+    <div
+      role="group"
+      aria-label={name}
+      className={
+        stacked ? "flex max-w-md flex-col gap-3" : "grid gap-3 sm:grid-cols-3"
+      }
+    >
+      {options.map((o) => (
+        <Button
+          key={o.id}
+          variant={o.id === value ? "secondary" : "outline"}
+          aria-pressed={o.id === value}
+          disabled={o.disabled}
+          className={
+            "h-auto min-h-10 whitespace-normal aria-pressed:ring-2 aria-pressed:ring-ring " +
+            (stacked ? "justify-start" : "")
+          }
+          onClick={() => onChange(o.id)}
+        >
+          {o.icon && <o.icon />}
+          {t(o.name)}
+        </Button>
+      ))}
     </div>
   )
 }

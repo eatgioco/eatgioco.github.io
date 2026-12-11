@@ -62,7 +62,7 @@ const overview = {
   can_add: true,
   can_export: true,
   all_stores: true,
-  invite_days: 7,
+  can_bulk: true,
   custom_fields: [
     {
       id: "f1",
@@ -134,6 +134,8 @@ const overview = {
       hired: null,
       invite: null,
       can_invite: false,
+      can_bulk: true,
+      can_deactivate: false,
       name: "Ana",
       role_id: "r0",
       is_admin: true,
@@ -151,6 +153,8 @@ const overview = {
       hired: "2020-01-01",
       invite: null,
       can_invite: false,
+      can_bulk: true,
+      can_deactivate: false,
       name: "Bishnu",
       role_id: "r3",
       is_admin: false,
@@ -172,6 +176,8 @@ const overview = {
         failed: null,
       },
       can_invite: true,
+      can_bulk: true,
+      can_deactivate: false,
       name: "Rui",
       role_id: "r1",
       is_admin: false,
@@ -186,6 +192,48 @@ const overview = {
   ],
 }
 let askFirst = false
+/** What person_page answers: one's own without an id. */
+const personOf = (id: string | null) => {
+  const m = overview.members.find((x) => (id ? x.id === id : x.is_me))!
+  const all = !m.is_me
+  return {
+    ...m,
+    only_pin: !!m.only_pin,
+    role_name: overview.roles.find((r) => r.id === m.role_id)?.name ?? null,
+    stores: overview.stores.filter((s) =>
+      (m.stores as string[]).includes(s.id)
+    ),
+    start: m.hired,
+    can: {
+      see: true,
+      edit: all,
+      hr: true,
+      email: all,
+      access: all,
+      bulk: true,
+      documents: all,
+      see_documents: true,
+      items: all,
+      see_items: true,
+      notes: all,
+      invite: m.can_invite,
+      pin: all && m.status === "active",
+      deactivate: false,
+    },
+    fields: { email: "", phone: "912000111", nif: "", gross_pay: "1200.00" },
+    custom: { f1: "S" },
+    by_pin: false,
+    has_pin: true,
+    custom_fields: overview.custom_fields,
+    items: [
+      { id: "i1", name: "Chave", handed: "2026-12-14", returned: null },
+      { id: "i2", name: "Farda", handed: "2026-12-01", returned: "2026-12-10" },
+    ],
+    notes: all
+      ? [{ id: "n1", body: "Boa", author: "Ana", at: "2026-12-15T10:00:00Z" }]
+      : null,
+  }
+}
 const areas = () =>
   role === "staff"
     ? { suppliers: "read", team: "read" }
@@ -305,6 +353,23 @@ beforeEach(() => {
           phone: "912345678",
         })
       if (url.includes("/rpc/save_custom_field")) return json(200, "f2")
+      if (url.includes("/rpc/person_page"))
+        return json(200, personOf(JSON.parse(body).p_member))
+      if (url.includes("/rpc/people_table"))
+        return json(200, {
+          custom_fields: overview.custom_fields,
+          people: JSON.parse(body).p_members.map(personOf),
+        })
+      if (url.includes("/rpc/save_people"))
+        return json(
+          200,
+          askFirst && !JSON.parse(body).p_confirm
+            ? { saved: false, confirm: "abc", changes: [] }
+            : { saved: true }
+        )
+      if (/rpc\/(hand_item|return_item|add_note|set_my_pin)/.test(url))
+        return json(200, null)
+      if (url.includes("/rpc/new_pin")) return json(200, "482913")
       if (url.includes("/invite/open"))
         return JSON.parse(body).token === "tok"
           ? json(200, {
@@ -499,7 +564,7 @@ test("sem escolha nenhuma, tudo nasce em inglês", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Sign in" }))
   await screen.findByRole("heading", { name: "Contacts" })
   await userEvent.click(screen.getByRole("link", { name: "Organization" }))
-  await screen.findByText(/Inactive · Invited/)
+  await screen.findByText(/^Invited$/)
 })
 
 test("a língua da pessoa ganha à da empresa; escolher grava", async () => {
@@ -580,6 +645,7 @@ test("pessoas: colunas, pesquisa, filtros e menu de cada linha", async () => {
   expect(names()).toEqual(["Ana", "Bishnu", "Rui"])
   screen.getByText(/^Enviado .* · Expira/)
   screen.getByText(/^há \d+ anos$/)
+  await userEvent.click(screen.getByRole("button", { name: "Pesquisar" }))
   await userEvent.type(screen.getByRole("searchbox"), "bís")
   expect(names()).toEqual(["Bishnu"])
   await userEvent.clear(screen.getByRole("searchbox"))
@@ -605,6 +671,7 @@ test("pessoas: colunas, pesquisa, filtros e menu de cada linha", async () => {
   expect(await menu("Ações: Rui")).toEqual([
     "Reenviar convite",
     "Mudar a função",
+    "Exceções",
   ])
   await choose("Reenviar convite")
   const link = await screen.findByLabelText<HTMLInputElement>("Link do convite")
@@ -648,41 +715,44 @@ test("adicionar pessoa: secções, cópia, obrigatórios e convite", async () =>
       .getAllByRole("button")
       .map((e) => e.textContent)
   ).toEqual([
-    "Informação geral",
-    "Ficha de RH",
-    "Contrato",
-    "O que se entrega",
-    "Campos personalizados",
-    "Acesso",
+    "1Informação geral",
+    "2Ficha de RH",
+    "3Contrato",
+    "4O que se entrega",
+    "5Campos personalizados",
+    "6Acesso",
   ])
   expect(at("Anterior").disabled).toBe(true)
   await userEvent.click(at("Acesso"))
   expect(at("Seguinte").disabled).toBe(true)
-  await userEvent.click(d.getByRole("radio", { name: "Não convidar ainda" }))
-  expect(
-    d.getByRole<HTMLButtonElement>("radio", { name: "Link por WhatsApp" })
-      .disabled
-  ).toBe(true)
+  await userEvent.click(at("Não convidar ainda"))
+  expect(at("Link por WhatsApp").disabled).toBe(true)
   await userEvent.click(at("Adicionar pessoa"))
   d.getByText("Escreve o nome e o apelido.")
   await userEvent.type(d.getByLabelText("Nome *"), "Nova")
   await userEvent.type(d.getByLabelText("Apelido *"), "Pessoa")
-  await userEvent.type(d.getByLabelText("Telefone *"), "912345678")
+  await userEvent.type(
+    d.getByLabelText("Telefone (se não tiver email)"),
+    "912345678"
+  )
   await pick("Copiar de outra pessoa", "Rui")
   expect(d.getByLabelText("Função *").textContent).toBe("Sala")
-  expect(
-    d
-      .getByRole("checkbox", { name: "Todas as lojas" })
-      .getAttribute("aria-checked")
-  ).toBe("true")
+  d.getByRole("button", { name: "Lojas: Todas as lojas" })
   await userEvent.click(at("Adicionar pessoa"))
   d.getByText("Preenche os campos obrigatórios.")
   await pick("Farda *", "M")
+  await userEvent.click(at("Ficha de RH"))
+  expect(d.queryByLabelText("NIF")).toBeNull()
+  await userEvent.click(at("Eu, agora"))
+  await userEvent.type(d.getByLabelText("NIF"), "245678901")
+  await userEvent.click(at("Contrato"))
+  await userEvent.type(d.getByLabelText("Salário bruto"), "1.200,50")
+  await userEvent.tab()
   await userEvent.click(at("O que se entrega"))
-  await userEvent.click(at("Adicionar item"))
+  await userEvent.click(at("Adicionar item (chaves, farda, cartão…)"))
   await userEvent.type(d.getByLabelText("Item 1"), "Chave")
   await userEvent.click(at("Acesso"))
-  await userEvent.click(d.getByRole("radio", { name: "Link por WhatsApp" }))
+  await userEvent.click(at("Link por WhatsApp"))
   await userEvent.click(at("Adicionar e convidar"))
   const go = await screen.findByRole<HTMLAnchorElement>("link", {
     name: "Enviar por WhatsApp",
@@ -701,7 +771,8 @@ test("adicionar pessoa: secções, cópia, obrigatórios e convite", async () =>
         all_stores: true,
         stores: [],
         exceptions: { terminate: "stores" },
-        hr_by: "later",
+        hr_by: "me",
+        details: { nif: "245678901", gross_pay: "1200.50" },
         items: ["Chave"],
         custom: { f1: "M" },
         invite: true,
@@ -720,9 +791,9 @@ test("campos personalizados: criar e editar", async () => {
     await screen.findByRole("button", { name: "Adicionar campo" })
   )
   await userEvent.type(await screen.findByLabelText("Título"), "Calçado")
-  expect(screen.queryByLabelText("Opção 1")).toBeNull()
+  expect(screen.queryByLabelText("Opções")).toBeNull()
   await pick("Tipo de campo", "Escolha única")
-  await userEvent.type(screen.getByLabelText("Opção 1"), "40")
+  await userEvent.type(screen.getByLabelText("Opções"), "40")
   await userEvent.click(screen.getByRole("button", { name: "Criar campo" }))
   await waitFor(() =>
     expect(sent("save_custom_field")).toEqual([
@@ -740,9 +811,7 @@ test("campos personalizados: criar e editar", async () => {
   )
   await menu("Ações: Farda")
   await choose("Editar")
-  expect(
-    (await screen.findByLabelText<HTMLInputElement>("Opção 2")).value
-  ).toBe("M")
+  await screen.findByRole("button", { name: "Tirar opção: M" })
 })
 
 test("convite: só se gasta no botão; sem email dá logo o PIN", async () => {
@@ -768,10 +837,80 @@ async function openPerson(name: string) {
   await userEvent.click(await screen.findByRole("link", { name }))
   await screen.findByRole("heading", { name })
 }
-test("pessoa: função, lojas e exceções; o que depende de outra vai atrás", async () => {
+const tabs = () => screen.getAllByRole("tab").map((e) => e.textContent)
+
+test("pessoa: cabeçalho, aviso do convite, separadores e lápis", async () => {
+  askFirst = true
   await openPerson("Rui")
-  screen.getByText("Função: Desligado") // the exception he already has
-  await userEvent.click(screen.getByRole("button", { name: "Nova exceção" }))
+  screen.getByText("Sala · Todas as lojas")
+  screen.getByText(/^Rui não aceitou · último convite enviado/)
+  screen.getByText("3/3")
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", {
+      name: "Entrar como esta pessoa",
+    }).disabled
+  ).toBe(true)
+  expect(tabs()).toEqual([
+    "Resumo",
+    "Ficha de RH",
+    "Contrato",
+    "Campos personalizados",
+    "Documentos",
+    "O que se entrega",
+    "Entrada e segurança",
+    "Notas",
+  ])
+  // a pencil: editable, with Cancel and Save
+  await userEvent.click(
+    screen.getByRole("button", { name: "Editar: Telefone" })
+  )
+  const phone = screen.getByLabelText<HTMLInputElement>("Telefone")
+  await userEvent.clear(phone)
+  await userEvent.type(phone, "913000000")
+  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Confirmar" })
+  )
+  await screen.findByLabelText("Guardado")
+  expect(sent("save_people")).toEqual([
+    {
+      p_company: "c1",
+      p_change: { changes: [{ member: "m2", fields: { phone: "913000000" } }] },
+      p_confirm: null,
+    },
+    expect.objectContaining({ p_confirm: "abc" }),
+  ])
+  await userEvent.click(screen.getByRole("tab", { name: "O que se entrega" }))
+  screen.getByText("Entregue 01/12/2026 · devolvido 10/12/2026")
+  await userEvent.click(
+    screen.getByRole("button", { name: "Marcar como devolvido" })
+  )
+  await waitFor(() => expect(sent("return_item")).toEqual([{ p_item: "i1" }]))
+  await userEvent.click(
+    screen.getByRole("tab", { name: "Entrada e segurança" })
+  )
+  expect(
+    within(screen.getByRole("tabpanel"))
+      .getAllByRole("listitem")
+      .map((e) => e.firstChild!.textContent)
+  ).toEqual(["Email", "Convite", "Palavra-passe", "PIN", "Todos os aparelhos"])
+  expect(
+    screen.getByRole<HTMLButtonElement>("button", { name: "Gerar novo PIN" })
+      .disabled
+  ).toBe(true) // not accepted yet
+  await userEvent.click(screen.getByRole("tab", { name: "Notas" }))
+  screen.getByText("Ana · 15/12")
+})
+
+test("pessoa: exceções no ⋯; o que depende de outra vai atrás", async () => {
+  await openPerson("Rui")
+  await userEvent.click(screen.getByRole("button", { name: "Ações: Rui" }))
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Exceções" })
+  )
+  const d = within(await screen.findByRole("dialog"))
+  d.getByText("Função: Desligado") // the exception he already has
+  await userEvent.click(d.getByRole("button", { name: "Nova exceção" }))
   expect(
     (await screen.findAllByRole("menuitem")).map((e) => e.textContent)
   ).toEqual([
@@ -783,91 +922,183 @@ test("pessoa: função, lojas e exceções; o que depende de outra vai atrás", 
   await userEvent.click(
     screen.getByRole("menuitem", { name: "Ver dados pessoais" })
   )
-  await save()
-  await screen.findByText("Escolhe o que a exceção nova dá.")
-  // never beyond what the role sees
-  await userEvent.click(
-    screen.getByRole("combobox", { name: "Ver dados pessoais" })
-  )
+  await userEvent.click(d.getByRole("button", { name: "Guardar" }))
+  await d.findByText("Escolhe o que a exceção nova dá.")
+  await userEvent.click(d.getByRole("combobox", { name: "Ver dados pessoais" }))
   expect(
     (await screen.findAllByRole("option")).map((e) => e.textContent)
   ).toEqual(["Desligado", "Só dos próprios"])
   await userEvent.click(screen.getByRole("option", { name: "Desligado" }))
   await userEvent.click(
-    screen.getByRole("button", { name: "Repor: Dar saída a pessoas" })
+    d.getByRole("button", { name: "Repor: Dar saída a pessoas" })
   )
-  await save()
-  await screen.findByRole("heading", { name: "Organização" })
-  expect(sent("change_access")).toEqual([
-    {
-      p_company: "c1",
-      p_change: {
-        type: "person",
-        member: "m2",
-        role: "r1",
-        exceptions: { see_personal_info: "", edit_personal_info: "" },
-        all_stores: true,
-        stores: [],
+  await userEvent.click(d.getByRole("button", { name: "Guardar" }))
+  await waitFor(() =>
+    expect(sent("change_access")).toEqual([
+      {
+        p_company: "c1",
+        p_change: {
+          type: "person",
+          member: "m2",
+          role: "r1",
+          exceptions: { see_personal_info: "", edit_personal_info: "" },
+          all_stores: true,
+          stores: [],
+        },
+        p_confirm: null,
       },
-      p_confirm: null,
-    },
-  ])
+    ])
+  )
 })
 
-test("pessoa: quem só tem PIN não recebe o que um PIN não abre; exceções impossíveis caem", async () => {
+test("pessoa: quem só tem PIN não recebe o que um PIN não abre; o Administrator dá-se na página", async () => {
   await openPerson("Bishnu")
-  expect(screen.queryByRole("button", { name: "Ações" })).toBeNull()
-  await userEvent.click(screen.getByRole("button", { name: "Nova exceção" }))
+  await userEvent.click(screen.getByRole("button", { name: "Ações: Bishnu" }))
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Exceções" })
+  )
+  await userEvent.click(
+    within(await screen.findByRole("dialog")).getByRole("button", {
+      name: "Nova exceção",
+    })
+  )
   expect(
     (await screen.findAllByRole("menuitem")).map((e) => e.textContent)
   ).toEqual(["Ver dados pessoais"])
-  cleanup()
-  await supabase.auth.signOut({ scope: "local" })
-  history.replaceState(null, "", "/app/sign-in")
-  await openPerson("Rui")
+  await userEvent.keyboard("{Escape}{Escape}")
+  // Role with the pencil: the administrator is here, not in Add person
+  await userEvent.click(screen.getByRole("button", { name: "Editar: Função" }))
   await userEvent.click(screen.getByRole("combobox", { name: "Função" }))
-  // the administrator role is not given here
   expect(
     (await screen.findAllByRole("option")).map((e) => e.textContent)
-  ).toEqual(["Sala", "Livre", "Employee"])
+  ).toEqual(["Sala", "Livre", "Employee"]) // only a PIN: never administrator
   await userEvent.click(screen.getByRole("option", { name: "Livre" }))
-  expect(screen.queryByRole("button", { name: /^Repor/ })).toBeNull()
+  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
+  await waitFor(() =>
+    expect(sent("save_people")[0]).toMatchObject({
+      p_change: { changes: [{ member: "m1", fields: { role: "r2" } }] },
+    })
+  )
   await userEvent.click(
-    screen.getByRole("checkbox", { name: "Todas as lojas" })
+    within(screen.getByRole("navigation", { name: "Onde estás" })).getByRole(
+      "link",
+      { name: "Organização" }
+    )
+  )
+  await userEvent.click(await screen.findByRole("link", { name: "Rui" }))
+  await screen.findByRole("heading", { name: "Rui" })
+  await userEvent.click(screen.getByRole("button", { name: "Editar: Lojas" }))
+  await userEvent.click(screen.getByRole("button", { name: /^Lojas:/ }))
+  await userEvent.click(
+    await screen.findByRole("checkbox", { name: "Todas as lojas" })
   )
   await userEvent.click(screen.getByRole("checkbox", { name: "Loja Um" }))
-  await save()
-  await waitFor(() => expect(sent("change_access")).toHaveLength(1))
-  expect(sent("change_access")[0]).toMatchObject({
-    p_change: { role: "r2", exceptions: {}, stores: ["s1"], all_stores: false },
-  })
+  await userEvent.keyboard("{Escape}")
+  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
+  await waitFor(() =>
+    expect(sent("save_people")[1]).toMatchObject({
+      p_change: {
+        changes: [
+          { member: "m2", fields: { all_stores: false, stores: ["s1"] } },
+        ],
+      },
+    })
+  )
 })
 
-test("pessoa: o administrador tem só acesso total; dar o estatuto mostra o que muda", async () => {
-  askFirst = true
-  await openPerson("Ana")
-  await screen.findByText("Acesso total")
-  expect(screen.queryByRole("combobox")).toBeNull()
-  await userEvent.click(screen.getByRole("link", { name: "Organização" }))
-  await userEvent.click(await screen.findByRole("link", { name: "Rui" }))
-  await userEvent.click(await screen.findByRole("button", { name: "Ações" }))
+test("a minha página: sem notas e só a palavra-passe e o PIN", async () => {
+  role = "admin"
+  await signInByEmail()
+  await screen.findByRole("heading", { name: "Contactos" })
+  await userEvent.click(screen.getByRole("button", { name: /Ana/ }))
   await userEvent.click(
-    await screen.findByRole("menuitem", { name: "Tornar administrador" })
+    await screen.findByRole("menuitem", { name: "A minha página" })
   )
-  const dialog = within(await screen.findByRole("dialog"))
-  dialog.getByText("Adicionar pessoas")
-  dialog.getByText("Ver: Bishnu")
-  dialog.getByText("Ver dados pessoais: Das suas lojas → Só dos próprios")
-  await userEvent.click(dialog.getByRole("button", { name: "Confirmar" }))
+  await screen.findByRole("heading", { name: "Ana" })
+  expect(tabs()).not.toContain("Notas")
+  expect(tabs()).toContain("Palavra-passe e PIN")
+  expect(screen.queryByRole("button", { name: "Editar: Telefone" })).toBeNull()
+  await userEvent.click(screen.getByRole("tab", { name: "Ficha de RH" }))
+  await userEvent.click(screen.getByRole("button", { name: "Editar: NIF" }))
+  await userEvent.click(screen.getByRole("tab", { name: "O que se entrega" }))
+  expect(
+    screen.queryByRole("button", { name: "Marcar como devolvido" })
+  ).toBeNull()
+  await userEvent.click(
+    screen.getByRole("tab", { name: "Palavra-passe e PIN" })
+  )
+  await userEvent.click(screen.getByRole("button", { name: "Mudar o PIN" }))
+  await userEvent.type(screen.getByLabelText("Novo PIN"), "482913")
+  await userEvent.type(screen.getByLabelText("Repete o PIN"), "482913")
+  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
   await waitFor(() =>
-    expect(sent("change_access")).toMatchObject([
-      {
-        p_change: { type: "admin", member: "m2", admin: true },
-        p_confirm: null,
-      },
-      { p_confirm: "abc" },
-    ])
+    expect(sent("set_my_pin")).toEqual([{ p_company: "c1", p_pin: "482913" }])
   )
+})
+
+test("lista: barra das escolhidas, ações e editar em tabela", async () => {
+  await openPage()
+  await userEvent.click(
+    await screen.findByRole("checkbox", { name: "Escolher Bishnu" })
+  )
+  await userEvent.click(screen.getByRole("checkbox", { name: "Escolher Rui" }))
+  screen.getByText("2 escolhidas")
+  await userEvent.click(screen.getByRole("button", { name: "Ações" }))
+  const items = await screen.findAllByRole("menuitem")
+  expect(items.map((e) => e.textContent)).toEqual([
+    "Enviar convite",
+    "Reenviar convite",
+    "Mudar a função",
+    "Juntar a uma loja",
+    "Exportar as escolhidas",
+  ])
+  expect(items[0].getAttribute("aria-disabled")).toBe("true") // nobody to invite yet
+  await userEvent.click(
+    screen.getByRole("menuitem", { name: "Juntar a uma loja" })
+  )
+  await pick("Lojas", "Loja Dois")
+  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
+  await waitFor(() =>
+    expect(sent("change_access")[0]).toEqual({
+      p_company: "c1",
+      p_change: { type: "add_store", store: "s2", members: ["m1", "m2"] },
+      p_confirm: null,
+    })
+  )
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Editar em tabela" })
+  )
+  await screen.findByRole("heading", { name: "Editar em tabela" })
+  screen.getByText("2 pessoas · 0 alterações")
+  expect(screen.getAllByRole("columnheader").map((e) => e.textContent)).toEqual(
+    ["Pessoa", "Email", "Telefone", "Função", "Lojas", "Data de entrada"]
+  )
+  const cell = screen.getByLabelText<HTMLInputElement>("Telefone: Bishnu")
+  await userEvent.clear(cell)
+  await userEvent.type(cell, "910000000")
+  // two rows from another spreadsheet
+  await userEvent.click(screen.getByLabelText("Email: Bishnu"))
+  await userEvent.paste("b@x.pt\nr@x.pt\t930000000")
+  screen.getByText("2 pessoas · 4 alterações")
+  await userEvent.click(screen.getByRole("button", { name: "Colunas" }))
+  await userEvent.click(await screen.findByRole("switch", { name: "NIF" }))
+  await userEvent.keyboard("{Escape}")
+  screen.getByRole("columnheader", { name: "NIF" })
+  await userEvent.click(
+    screen.getByRole("button", { name: "Guardar alterações" })
+  )
+  await waitFor(() => expect(sent("save_people")).toHaveLength(1))
+  expect(sent("save_people")[0]).toEqual({
+    p_company: "c1",
+    p_change: {
+      bulk: true,
+      changes: [
+        { member: "m1", fields: { email: "b@x.pt", phone: "910000000" } },
+        { member: "m2", fields: { email: "r@x.pt", phone: "930000000" } },
+      ],
+    },
+    p_confirm: null,
+  })
 })
 
 const menu = async (button: string) => {

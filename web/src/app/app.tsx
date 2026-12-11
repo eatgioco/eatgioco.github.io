@@ -45,6 +45,7 @@ function Pages() {
         ))}
         <Route element={<SignedIn />}>
           <Route path={routes.contacts} element={<ContactsPage />} />
+          <Route path={routes.myPage} element={<PersonPage mine />} />
           <Route element={<Only to={(a) => a.is_admin} />}>
             <Route path={routes.roles} element={<RolesPage />} />
             <Route path={routes.customFields} element={<CustomFieldsPage />} />

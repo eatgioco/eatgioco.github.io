@@ -266,7 +266,7 @@ function Employees({ role, data, reload }: Props) {
       )}
       {moving && (
         <MoveDialog
-          member={moving}
+          members={[moving]}
           heading="role.move"
           roles={data.roles.filter(
             (r) =>

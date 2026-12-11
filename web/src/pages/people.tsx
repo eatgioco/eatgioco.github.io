@@ -1,39 +1,45 @@
 import {
+  Ban,
+  ChevronDown,
   Columns3,
-  EllipsisVertical,
+  Download,
   ListFilter,
-  MoreHorizontal,
+  Mail,
   Plus,
+  RotateCw,
+  Search,
+  Store,
+  TableProperties,
+  UserCog,
+  type LucideIcon,
 } from "lucide-react"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router"
 
 import { useAccess } from "@/app/access"
 import { AddPerson } from "@/components/add-person"
-import { InviteLink, type Invite } from "@/components/invite-link"
-import { MoveDialog } from "@/components/move-dialog"
+import { EditTable } from "@/components/edit-table"
 import { Organization } from "@/components/organization"
 import { PeopleViews } from "@/components/people-views"
+import {
+  PersonMenu,
+  usePersonActions,
+  type PersonActions,
+} from "@/components/person-actions"
 import { PersonStatus } from "@/components/person-status"
 import { LoadFailed, Loading } from "@/components/status"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
   Popover,
@@ -60,14 +66,13 @@ import { locale, t, type TextKey } from "@/i18n"
 import { normalize } from "@/lib/contacts"
 import { downloadCsv } from "@/lib/csv"
 import {
-  ADMINISTRATOR,
   INACTIVE,
   statusOf,
   useOverview,
   type Member,
   type Overview,
 } from "@/lib/permissions"
-import { supabase } from "@/lib/supabase"
+import { initials } from "@/lib/person"
 
 const COLUMNS = ["role", "stores", "hired", "status"] as const
 type Column = (typeof COLUMNS)[number]
@@ -97,12 +102,7 @@ const storesOf = (m: Member, data: Overview) =>
         .map((s) => s.name)
         .join(", ") || t("common.nothing")
 
-const statusName = (m: Member) => {
-  const s = statusOf(m)
-  return s === "active"
-    ? t("status.active")
-    : `${t("status.inactive")} · ${t(`status.${s}`)}`
-}
+const statusName = (m: Member) => t(`status.${statusOf(m)}`)
 
 const DAY = 86400000
 /** "3 months ago" */
@@ -123,13 +123,6 @@ function sinceText(iso: string) {
 const dayText = (iso: string) =>
   new Date(iso).toLocaleDateString(locale(), { day: "numeric", month: "short" })
 
-const initials = (name: string) => {
-  const w = name.trim().split(/\s+/)
-  return (
-    (w[0]?.[0] ?? "") + (w.length > 1 ? w[w.length - 1][0] : "")
-  ).toUpperCase()
-}
-
 export function PeoplePage() {
   const go = useNavigate()
   const access = useAccess()
@@ -139,10 +132,9 @@ export function PeoplePage() {
   const [changed, setChanged] = useState<Config>()
   const [chosen, setChosen] = useState<string[]>([])
   const [adding, setAdding] = useState(false)
-  const [moving, setMoving] = useState<Member>()
-  const [invite, setInvite] = useState<Invite>()
-  const [days, setDays] = useState(false)
-  const [error, setError] = useState<TextKey>()
+  const [searching, setSearching] = useState(false)
+  const [editing, setEditing] = useState<string[]>()
+  const actions = usePersonActions(data, reload)
 
   // It opens in the default view, until another one is picked.
   const current = viewId ?? data?.views.find((v) => v.is_default)?.id ?? ""
@@ -173,20 +165,11 @@ export function PeoplePage() {
     (v) => v !== "any"
   ).length
 
-  const sendInvite = async (m: Member) => {
-    setError(undefined)
-    const { data, error } = await supabase.rpc("invite_person", {
-      p_member: m.id,
-    })
-    if (error) return setError("error.save")
-    setInvite(data as Invite)
-    reload()
-  }
-  const exportRows = () => {
+  const exportRows = (list: Member[]) => {
     if (!data) return
     downloadCsv("people.csv", [
       [t("people.employee"), ...columns.map((c) => t(COLUMN_NAME[c]))],
-      ...(picked.length > 0 ? picked : rows).map((m) => [
+      ...list.map((m) => [
         m.name,
         ...columns.map(
           (c) =>
@@ -235,6 +218,19 @@ export function PeoplePage() {
     )
   }
 
+  if (data && editing)
+    return (
+      <EditTable
+        ids={editing}
+        data={data}
+        onCancel={() => setEditing(undefined)}
+        onSaved={() => {
+          setEditing(undefined)
+          setChosen([])
+          reload()
+        }}
+      />
+    )
   return (
     <>
       <Organization tab="people" />
@@ -245,10 +241,13 @@ export function PeoplePage() {
           <div className="flex flex-wrap items-center gap-2">
             <Popover>
               <PopoverTrigger asChild>
-                <Button variant="outline">
+                <Button
+                  variant="outline"
+                  size={filters > 0 ? "default" : "icon"}
+                  aria-label={t("people.filter")}
+                >
                   <ListFilter />
-                  {t("people.filter")}
-                  {filters > 0 && ` · ${filters}`}
+                  {filters > 0 && filters}
                 </Button>
               </PopoverTrigger>
               <PopoverContent align="start" className="flex flex-col gap-4">
@@ -266,7 +265,7 @@ export function PeoplePage() {
                   { id: "inactive", name: t("status.inactive") },
                   ...INACTIVE.map((s) => ({
                     id: s,
-                    name: `${t("status.inactive")} · ${t(`status.${s}`)}`,
+                    name: t(`status.${s}`),
                   })),
                 ])}
                 {filters > 0 && (
@@ -292,14 +291,27 @@ export function PeoplePage() {
               onChanged={reload}
             />
             <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-              <Input
-                type="search"
-                className="w-full sm:w-64"
-                aria-label={t("people.search")}
-                placeholder={t("people.search")}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
+              {searching || search ? (
+                <Input
+                  type="search"
+                  className="w-full sm:w-64"
+                  aria-label={t("people.search")}
+                  placeholder={t("people.search")}
+                  autoFocus
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onBlur={() => setSearching(false)}
+                />
+              ) : (
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={t("people.searchOpen")}
+                  onClick={() => setSearching(true)}
+                >
+                  <Search />
+                </Button>
+              )}
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
@@ -329,26 +341,9 @@ export function PeoplePage() {
                   ))}
                 </DropdownMenuContent>
               </DropdownMenu>
-              {data.can_edit && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      aria-label={t("people.more")}
-                    >
-                      <EllipsisVertical />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-auto">
-                    <DropdownMenuItem onSelect={() => setDays(true)}>
-                      {t("people.inviteDays")}
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
               {data.can_export && (
-                <Button variant="outline" onClick={exportRows}>
+                <Button variant="outline" onClick={() => exportRows(rows)}>
+                  <Download />
                   {t("people.export")}
                 </Button>
               )}
@@ -360,8 +355,42 @@ export function PeoplePage() {
               )}
             </div>
           </div>
-          {error && <FieldError>{t(error)}</FieldError>}
-          <div className="rounded-md border">
+          {picked.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted p-2">
+              <span className="px-2 font-medium">
+                {t("bulk.selected", { n: picked.length })}
+              </span>
+              {data.can_bulk && (
+                <Button
+                  variant="outline"
+                  disabled={!picked.some((m) => m.can_bulk)}
+                  onClick={() =>
+                    setEditing(
+                      picked.filter((m) => m.can_bulk).map((m) => m.id)
+                    )
+                  }
+                >
+                  <TableProperties />
+                  {t("bulk.edit")}
+                </Button>
+              )}
+              <BulkMenu
+                picked={picked}
+                data={data}
+                actions={actions}
+                onExport={() => exportRows(picked)}
+              />
+              <Button
+                variant="ghost"
+                className="ml-auto"
+                onClick={() => setChosen([])}
+              >
+                {t("people.clear")}
+              </Button>
+            </div>
+          )}
+          {actions.windows}
+          <div>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -392,6 +421,9 @@ export function PeoplePage() {
                     <TableRow
                       key={m.id}
                       className="cursor-pointer"
+                      data-state={
+                        chosen.includes(m.id) ? "selected" : undefined
+                      }
                       onClick={() => go(to)}
                     >
                       <TableCell onClick={(e) => e.stopPropagation()}>
@@ -428,12 +460,7 @@ export function PeoplePage() {
                         className="text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <RowMenu
-                          member={m}
-                          canChangeRole={data.can_edit && !m.is_me}
-                          onInvite={() => sendInvite(m)}
-                          onChangeRole={() => setMoving(m)}
-                        />
+                        <PersonMenu member={m} data={data} actions={actions} />
                       </TableCell>
                     </TableRow>
                   )
@@ -454,37 +481,7 @@ export function PeoplePage() {
               onClose={() => setAdding(false)}
               onAdded={(i) => {
                 setAdding(false)
-                setInvite(i)
-                reload()
-              }}
-            />
-          )}
-          {moving && (
-            <MoveDialog
-              member={moving}
-              heading="people.changeRole"
-              roles={data.roles.filter(
-                (r) =>
-                  r.id !== moving.role_id &&
-                  (r.key !== ADMINISTRATOR || moving.status === "active") &&
-                  (r.key !== ADMINISTRATOR || !moving.only_pin)
-              )}
-              onClose={() => setMoving(undefined)}
-              onDone={() => {
-                setMoving(undefined)
-                reload()
-              }}
-            />
-          )}
-          {invite && (
-            <InviteLink invite={invite} onClose={() => setInvite(undefined)} />
-          )}
-          {days && (
-            <InviteDays
-              initial={data.invite_days}
-              onClose={() => setDays(false)}
-              onSaved={() => {
-                setDays(false)
+                actions.showInvites(i ? [i] : [])
                 reload()
               }}
             />
@@ -509,97 +506,65 @@ function InviteDates({ sent, expires, failed }: NonNullable<Member["invite"]>) {
   )
 }
 
-/** The ⋯ of a row: only what can be done. */
-function RowMenu({
-  member: m,
-  canChangeRole,
-  onInvite,
-  onChangeRole,
+/** What can be done to everyone selected. Each action goes to the ones it applies to. */
+function BulkMenu({
+  picked,
+  data,
+  actions,
+  onExport,
 }: {
-  member: Member
-  canChangeRole: boolean
-  onInvite: () => void
-  onChangeRole: () => void
+  picked: Member[]
+  data: Overview
+  actions: PersonActions
+  onExport: () => void
 }) {
-  if (!m.can_invite && !canChangeRole) return null
+  const invitable = (s: Member["status"]) =>
+    picked.filter((m) => m.can_invite && m.status === s)
+  // Nobody changes their own access.
+  const others = picked.filter((m) => !m.is_me)
+  const item = (
+    Icon: LucideIcon,
+    label: TextKey,
+    members: Member[],
+    run: (members: Member[]) => void
+  ) => (
+    <DropdownMenuItem
+      disabled={members.length === 0}
+      onSelect={() => run(members)}
+    >
+      <Icon />
+      {t(label)}
+    </DropdownMenuItem>
+  )
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={`${t("people.actions")}: ${m.name}`}
-        >
-          <MoreHorizontal />
+        <Button variant="outline">
+          {t("people.actions")}
+          <ChevronDown />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-auto">
-        {m.can_invite && (
-          <DropdownMenuItem onSelect={onInvite}>
-            {t(m.status === "invited" ? "invite.resend" : "invite.sendOne")}
-          </DropdownMenuItem>
-        )}
-        {canChangeRole && (
-          <DropdownMenuItem onSelect={onChangeRole}>
-            {t("people.changeRole")}
-          </DropdownMenuItem>
+      <DropdownMenuContent align="start" className="w-auto">
+        {data.can_add &&
+          item(Mail, "invite.sendOne", invitable("notInvited"), actions.invite)}
+        {data.can_add &&
+          item(RotateCw, "invite.resend", invitable("invited"), actions.invite)}
+        {data.can_edit &&
+          item(UserCog, "people.changeRole", others, actions.changeRole)}
+        {data.can_edit &&
+          item(Store, "bulk.addToStore", others, actions.addToStore)}
+        {data.can_export && item(Download, "bulk.export", picked, onExport)}
+        {picked.some((m) => m.can_deactivate) && (
+          <>
+            <DropdownMenuSeparator />
+            {/* Works with part C. */}
+            <DropdownMenuItem variant="destructive" disabled>
+              <Ban />
+              {t("person.deactivate")}
+            </DropdownMenuItem>
+          </>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
-  )
-}
-
-/** How many days an invitation lasts. */
-function InviteDays({
-  initial,
-  onClose,
-  onSaved,
-}: {
-  initial: number
-  onClose: () => void
-  onSaved: () => void
-}) {
-  const access = useAccess()
-  const [value, setValue] = useState(String(initial))
-  const [error, setError] = useState<TextKey>()
-  const save = async (e: React.SubmitEvent) => {
-    e.preventDefault()
-    const n = Number(value)
-    if (!Number.isInteger(n) || n < 1 || n > 60)
-      return setError("people.daysInvalid")
-    const { data, error } = await supabase
-      .from("companies")
-      .update({ invite_days: n })
-      .eq("id", access.company_id)
-      .select("id")
-    if (error || data.length === 0) return setError("error.save")
-    onSaved()
-  }
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined}>
-        <form onSubmit={save} className="flex flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>{t("people.inviteDays")}</DialogTitle>
-          </DialogHeader>
-          <Field>
-            <FieldLabel htmlFor="invite-days">{t("people.days")}</FieldLabel>
-            <Input
-              id="invite-days"
-              inputMode="numeric"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-            />
-          </Field>
-          {error && <FieldError>{t(error)}</FieldError>}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit">{t("common.save")}</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   )
 }

@@ -30,12 +30,15 @@ type PersonChange = { id: string; name: string; gains: Item[]; loses: Item[] }
 type Answer =
   { saved: true } | { saved: false; changes: PersonChange[]; confirm: string }
 
-/** A change of access. When it alters what someone can do, it first shows what
+/** A change of access (or, with save_people, of people). When it alters what someone can do, it first shows what
  *  each person gains and loses, and is only saved once confirmed. */
-export function useAccessChange(onSaved: () => void) {
+export function useAccessChange(
+  onSaved: () => void,
+  how: "change_access" | "save_people" = "change_access"
+) {
   const access = useAccess()
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<TextKey>()
+  const [error, setError] = useState<string>()
   const [asking, setAsking] = useState<{
     change: object
     changes: PersonChange[]
@@ -45,7 +48,7 @@ export function useAccessChange(onSaved: () => void) {
   const send = async (change: object, confirm: string | null = null) => {
     setBusy(true)
     setError(undefined)
-    const { data, error } = await supabase.rpc("change_access", {
+    const { data, error } = await supabase.rpc(how, {
       p_company: access.company_id,
       p_change: change,
       p_confirm: confirm,
@@ -53,7 +56,10 @@ export function useAccessChange(onSaved: () => void) {
     setBusy(false)
     if (error) {
       setAsking(undefined)
-      return setError(refusal(error.message))
+      // Editing several people, whose it was comes along.
+      const whose = how === "save_people" && "bulk" in change && error.details
+      const why = t(refusal(error.message))
+      return setError(whose ? `${whose}: ${why}` : why)
     }
     const answer = data as Answer
     if (!answer.saved) return setAsking({ change, ...answer })
@@ -62,7 +68,7 @@ export function useAccessChange(onSaved: () => void) {
   }
   const dialog = (
     <>
-      {error && <FieldError>{t(error)}</FieldError>}
+      {error && <FieldError>{error}</FieldError>}
       <Dialog
         open={!!asking}
         onOpenChange={(open) => !open && setAsking(undefined)}

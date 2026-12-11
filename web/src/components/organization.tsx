@@ -10,14 +10,14 @@ export function Organization({ tab }: { tab: "people" | "roles" }) {
   const access = useAccess()
   return (
     <>
-      <h1 className="text-lg font-medium">{t("org.title")}</h1>
+      <h1 className="text-2xl font-semibold">{t("org.title")}</h1>
       <Tabs value={tab}>
-        <TabsList>
-          <TabsTrigger value="people" asChild>
+        <TabsList variant="line" className="w-full justify-start border-b">
+          <TabsTrigger value="people" className="flex-none" asChild>
             <Link to={"/" + routes.people}>{t("people.title")}</Link>
           </TabsTrigger>
           {access.is_admin && (
-            <TabsTrigger value="roles" asChild>
+            <TabsTrigger value="roles" className="flex-none" asChild>
               <Link to={"/" + routes.roles}>{t("roles.title")}</Link>
             </TabsTrigger>
           )}

@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -22,13 +21,48 @@ export type Invite = {
   phone: string | null
 }
 
-/** The link of an invitation. It is only seen now: later, another one is made. */
-export function InviteLink({
-  invite,
+/** The links of the invitations. They are only seen now: later, others are made. */
+export function InviteLinks({
+  invites,
   onClose,
 }: {
-  invite: Invite
+  invites: Invite[]
   onClose: () => void
+}) {
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-[85svh] overflow-y-auto"
+      >
+        <DialogHeader>
+          <DialogTitle>
+            {invites.length === 1
+              ? t("invite.for", { name: invites[0].name })
+              : t("bulk.invitations")}
+          </DialogTitle>
+        </DialogHeader>
+        {invites.map((i, n) => (
+          <InviteLink
+            key={i.token}
+            invite={i}
+            id={"invite-link" + (n || "")}
+            label={invites.length === 1 ? t("invite.link") : i.name}
+          />
+        ))}
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function InviteLink({
+  invite,
+  id,
+  label,
+}: {
+  invite: Invite
+  id: string
+  label: string
 }) {
   const access = useAccess()
   const [copied, setCopied] = useState(false)
@@ -41,45 +75,40 @@ export function InviteLink({
     link,
   })
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>{t("invite.for", { name: invite.name })}</DialogTitle>
-        </DialogHeader>
-        <Field>
-          <FieldLabel htmlFor="invite-link">{t("invite.link")}</FieldLabel>
-          <Input
-            id="invite-link"
-            readOnly
-            value={link}
-            onFocus={(e) => e.target.select()}
-          />
-        </Field>
-        <DialogFooter>
-          <Button
-            variant="outline"
-            onClick={() =>
-              navigator.clipboard
-                .writeText(link)
-                .then(() => setCopied(true))
-                .catch(() => document.getElementById("invite-link")?.focus())
-            }
-          >
-            {t(copied ? "invite.copied" : "invite.copy")}
+    <>
+      <Field>
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <Input
+          id={id}
+          readOnly
+          value={link}
+          onFocus={(e) => e.target.select()}
+        />
+      </Field>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          variant="outline"
+          onClick={() =>
+            navigator.clipboard
+              .writeText(link)
+              .then(() => setCopied(true))
+              .catch(() => document.getElementById(id)?.focus())
+          }
+        >
+          {t(copied ? "invite.copied" : "invite.copy")}
+        </Button>
+        {chat && (
+          <Button asChild>
+            <a
+              href={`${chat}?text=${encodeURIComponent(message)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("invite.whatsapp")}
+            </a>
           </Button>
-          {chat && (
-            <Button asChild>
-              <a
-                href={`${chat}?text=${encodeURIComponent(message)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {t("invite.whatsapp")}
-              </a>
-            </Button>
-          )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        )}
+      </div>
+    </>
   )
 }

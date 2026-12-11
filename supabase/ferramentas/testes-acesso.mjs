@@ -136,7 +136,7 @@ try {
   // Tabelas que só se tocam por funções (nem o administrador as lê pela API).
   const SO_FUNCOES = ['store_pins'];
   // Só se alteram pelas funções (save_role, save_access…).
-  const SO_LEITURA = ['permissions', 'roles', 'member_stores', 'grants', 'role_sees', 'custom_fields', 'custom_values', 'handed_items', 'people_views'];
+  const SO_LEITURA = ['permissions', 'roles', 'member_stores', 'grants', 'role_sees', 'custom_fields', 'custom_values', 'handed_items', 'people_views', 'member_details', 'person_notes'];
   const comDados = tabelas.filter((t) => semeado.A[t.tabela] && !SO_FUNCOES.includes(t.tabela));
 
   // ================================================================ 1
@@ -477,7 +477,7 @@ try {
       let v = await vista();
       verifica(v.can_edit && v.stores.length === 2 && nomes(v).includes(mLonge) && v.roles[0].key === 'administrator', '[permissões] o administrador vê tudo');
       const conta = (k) => Object.keys(v.roles.find((x) => x.key === k).grants).length;
-      verifica(conta('administrator') === 10 && conta('store_manager') === 6 && conta('supervisor') === 1 && conta('employee') === 1, '[permissões] as funções de origem trazem as permissões combinadas');
+      verifica(conta('administrator') === 13 && conta('store_manager') === 6 && conta('supervisor') === 1 && conta('employee') === 1, '[permissões] as funções de origem trazem as permissões combinadas');
       // ganha e perde
       const c = { type: 'permissions', role: r.store_manager, grants: { add_employees: 'on', import_employees: 'on', see_personal_info: 'self' } };
       const p = (await chama(c)).linhas[0].r;
@@ -526,7 +526,7 @@ try {
       verifica(x.ok && x.changes.find((y) => y.id === mEmp).loses[0].kind === 'admin' && (await vista()).members.find((y) => y.id === mEmp).role_id === r.employee && !Object.keys((await vista()).members.find((y) => y.id === mEmp).exceptions).length, '[permissões] deixar de ser administrador volta a Employee, sem exceções antigas');
       // funções
       const copia = (await tenta(`select create_role('${E.A}', 'Cópia', '${r.administrator}') as id`)).linhas[0].id;
-      verifica(Object.keys((await vista()).roles.find((y) => y.id === copia).grants).length === 9, '[permissões] duplicar o Administrator traz tudo menos o que é só dele');
+      verifica(Object.keys((await vista()).roles.find((y) => y.id === copia).grants).length === 12, '[permissões] duplicar o Administrator traz tudo menos o que é só dele');
       verifica(!(await tenta(`select create_role('${E.A}', ' CÓPIA ')`)).ok && (await tenta(`select rename_role('${copia}', 'Outra')`)).ok && !(await tenta(`select rename_role('${r.administrator}', 'X')`)).ok, '[permissões] nomes: não se repetem, e o Administrator não muda');
       verifica(!(await tenta(`select archive_role('${r.store_manager}')`)).ok && !(await tenta(`select archive_role('${r.employee}')`)).ok && (await tenta(`select archive_role('${copia}')`)).ok, '[permissões] só se apaga uma função vazia, e nunca a Employee');
       // histórico
@@ -639,6 +639,98 @@ try {
       await q('reset role'); await q(`select set_config('request.jwt.claim.sub', $1, true)`, [U.nova]); await q('set local role authenticated');
       verifica((await tenta('select my_access() as a')).linhas[0].a[0].role_name === 'Employee' && !(await tenta(`select access_overview('${E.A}')`)).ok, '[convite] entra como Employee e não vê os outros');
       await q('reset role'); await q(`select set_config('request.jwt.claim.sub', $1, true)`, [U.adminA]); await q('set local role authenticated');
+    });
+  }
+  // ============================================================ página de cada pessoa
+  {
+    const r = Object.fromEntries((await q('select key, id from roles where company_id = $1 and key is not null and voided_at is null', [E.A])).rows.map((x) => [x.key, x.id]));
+    const rGestor = (await q(`insert into roles (company_id, name, visibility) values ($1, 'Gestor', 'stores') returning id`, [E.A])).rows[0].id;
+    await q(`insert into grants (company_id, role_id, permission, value) select $1, $2, x, 'stores' from unnest(array['see_personal_info','edit_personal_info','documents','notes','record_items','edit_in_bulk']) x`, [E.A, rGestor]);
+    const mGestor = await novo('gestor', rGestor, false), mSeco = await novo('seco', r.supervisor, false), mAna = await novo('ana', r.employee, false), mFora = await novo('fora', r.employee, false);
+    await q(`update roles set visibility = 'stores' where id = $1`, [r.supervisor]);
+    for (const [m, l] of [[mGestor, L.A], [mSeco, L.A], [mAna, L.A], [mFora, loja2]]) await q(`insert into member_stores (company_id, member_id, store_id) values ($1, $2, $3)`, [E.A, m, l]);
+    const pAna = (await q(`insert into people (company_id, name, active) values ($1, 'Ana Página', true) returning id`, [E.A])).rows[0].id;
+    await q(`update members set person_id = $1, joined_at = now() where id = $2`, [pAna, mAna]);
+    const pag = (m = null) => tenta('select person_page($1, $2) as p', [E.A, m]);
+    const grava = (changes, bulk = false, ok = null) => tenta('select save_people($1, $2, $3) as r', [E.A, JSON.stringify({ changes, bulk }), ok]);
+    const um = (member, fields, bulk) => grava([{ member, fields }], bulk);
+    const dono = async (sql, p) => { await q('reset role'); const x = (await q(sql, p)).rows; await q('set local role authenticated'); return x; };
+    const passa = async (u) => { await q('reset role'); await q(`select set_config('request.jwt.claim.sub', $1, true)`, [U[u]]); await q('set local role authenticated'); };
+    await q(`insert into member_details (company_id, member_id, iban, gross_pay_cents) values ($1, $2, 'PT50000201231234567890154', 100000)`, [E.A, mAna]);
+    await q(`insert into person_notes (company_id, member_id, body) values ($1, $2, 'nota secreta')`, [E.A, mAna]);
+
+    for (const papel of ['anon', 'donoA', 'staffA', 'fora', 'adminB', 'semEmpresa', 'pin']) await como(papel, async () => {
+      verifica(!(await pag(mAna)).ok, `[página] ${papel} não abre a de outra pessoa`);
+      verifica(!(await um(mAna, { nif: '123456789' })).ok && !(await um(mAna, { role: r.store_manager })).ok, `[página] ${papel} não muda outra pessoa`);
+      verifica(!(await tenta('select people_table($1, $2)', [E.A, [mAna]])).ok, `[tabela] ${papel} não edita em tabela`);
+      verifica(!(await tenta(`select hand_item($1, 'X')`, [mAna])).ok && !(await tenta(`select add_note($1, 'X')`, [mAna])).ok && !(await tenta('select new_pin($1)', [mAna])).ok, `[página] ${papel} não regista itens, notas nem PIN`);
+      // donoA é uma função de ensaio que recebe a área "people"; na app essa área só abre a administradores.
+      if (papel !== 'donoA') for (const t of ['member_details', 'person_notes', 'handed_items']) verifica((await tenta(`select id from ${t} where member_id = '${mAna}'`)).linhas.length === 0, `[página] ${papel} não lê ${t} pela base de dados`);
+    });
+    await como('ana', async () => {
+      const x = (await pag()).linhas[0].p;
+      verifica(x.is_me && x.fields.gross_pay === '1000.00' && x.items && x.notes === null && !JSON.stringify(x).includes('nota secreta'), '[página] a própria pessoa vê tudo de si, menos as notas');
+      verifica(x.can.hr && !x.can.edit && !x.can.email && !x.can.access && !x.can.items && !x.can.documents && x.can.see_documents, '[página] …e só muda a ficha de RH');
+      verifica((await um(mAna, { nif: '245 678 901', iban: 'PT50 0002 0123 1234 5678 9015 4' })).linhas[0]?.r.saved && (await pag()).linhas[0].p.fields.nif === '245678901', '[página] a própria pessoa muda a ficha de RH');
+      for (const f of [{ gross_pay: '9999' }, { phone: '912345678' }, { start: '2020-01-01' }, { email: 'x@x.pt' }, { role: r.store_manager }, { all_stores: true }, { custom: {} }, { inventado: '1' }]) verifica(!(await um(mAna, f)).ok, `[página] a própria pessoa não muda ${Object.keys(f)[0]}`);
+      verifica(!(await um(mAna, { nif: '12' })).ok && !(await um(mAna, { iban: 'PT50000201231234567890155' })).ok && !(await um(mAna, { niss: 'abc' })).ok, '[página] NIF, IBAN e NISS errados são recusados');
+      verifica(!(await tenta(`select hand_item($1, 'X')`, [mAna])).ok && !(await tenta(`select add_note($1, 'X')`, [mAna])).ok && !(await tenta('select new_pin($1)', [mAna])).ok, '[página] …não regista itens nem notas sobre si');
+      verifica(!(await tenta(`select set_my_pin($1, '111111')`, [E.A])).ok && (await tenta(`select set_my_pin($1, '482913')`, [E.A])).ok, '[página] muda o seu PIN, se não for fraco');
+      for (const t of ['member_details', 'person_notes', 'handed_items']) verifica((await tenta(`select id from ${t}`)).linhas.length === 0, `[página] a própria pessoa não lê ${t} pela base de dados`);
+    });
+    await como('seco', async () => {
+      const x = (await pag(mAna)).linhas[0].p;
+      verifica(x.fields === null && x.custom === null && x.items === null && x.notes === null && !Object.values(x.can).some(Boolean), '[página] quem só vê a pessoa não recebe os dados dela');
+      verifica(!(await um(mAna, { nif: '245678901' })).ok && !(await tenta('select people_table($1, $2)', [E.A, [mAna]])).ok, '[página] …nem os muda');
+    });
+    await como('gestor', async () => {
+      const x = (await pag(mAna)).linhas[0].p;
+      verifica(x.can.see && x.can.edit && x.can.notes && x.can.items && x.can.documents && !x.can.access && !x.can.email && !x.can.pin && x.notes.length === 1, '[página] quem tem as permissões novas usa-as');
+      verifica((await um(mAna, { gross_pay: '1234.50', weekly_hours: '40', contract_type: 'permanent', phone: '+351 912 345 678' })).linhas[0]?.r.saved && (await pag(mAna)).linhas[0].p.fields.gross_pay === '1234.50', '[página] quem gere muda o resto');
+      verifica(!(await um(mAna, { email: 'x@x.pt' })).ok && !(await um(mAna, { role: rGestor })).ok && !(await um(mAna, { all_stores: true })).ok, '[página] …não o email, a função nem as lojas');
+      verifica(!(await um(mFora, { nif: '245678901' })).ok && !(await pag(mFora)).ok && !(await um(mAdmin, { nif: '245678901' })).ok, '[página] …nem quem é de outra loja, nem o administrador');
+      verifica(!(await um(mGestor, { gross_pay: '9999' })).ok && (await pag(mGestor)).linhas[0].p.notes === null, '[página] …nem o seu próprio ordenado, e não vê notas sobre si');
+      const i = (await tenta(`select hand_item($1, ' Chave ') as id`, [mAna])).linhas[0].id;
+      verifica((await tenta('select return_item($1)', [i])).ok && !(await tenta('select return_item($1)', [i])).ok, '[itens] entregar e devolver, uma vez');
+      verifica((await tenta(`select add_note($1, 'Boa semana')`, [mAna])).ok && !(await tenta(`select add_note($1, ' ')`, [mAna])).ok && !(await tenta(`select add_note($1, 'X')`, [mFora])).ok && !(await tenta(`select hand_item($1, 'X')`, [mFora])).ok, '[notas] escreve sobre os das suas lojas');
+      const t = (await tenta('select people_table($1, $2) as t', [E.A, [mAna, mFora, mAdmin]])).linhas[0].t;
+      verifica(t.people.length === 1 && t.people[0].id === mAna, '[tabela] só recebe quem pode editar');
+      verifica(!(await grava([{ member: mAna, fields: { address: 'Rua' } }, { member: mFora, fields: { address: 'Rua' } }], true)).ok && (await pag(mAna)).linhas[0].p.fields.address === '', '[tabela] ou grava tudo ou não grava nada');
+      verifica((await um(mAna, { address: 'Rua' }, true)).linhas[0]?.r.saved, '[tabela] grava');
+    });
+    await q(`update grants set voided_at = now() where role_id = $1 and permission in ('edit_in_bulk', 'notes', 'record_items')`, [rGestor]);
+    await como('gestor', async () => {
+      verifica(!(await um(mAna, { address: 'Rua' }, true)).ok && (await um(mAna, { address: 'Rua' })).ok, '[tabela] sem a permissão, não');
+      verifica((await pag(mAna)).linhas[0].p.notes === null && !(await tenta(`select add_note($1, 'X')`, [mAna])).ok && !(await tenta(`select hand_item($1, 'X')`, [mAna])).ok, '[permissões] desligar notas e itens vale logo');
+    });
+    await como('adminA', async () => {
+      const x = (await pag(mAna)).linhas[0].p;
+      verifica(Object.entries(x.can).every(([k, v]) => v || k === 'invite'), '[página] o administrador pode tudo');
+      const c = [{ member: mAna, fields: { role: r.store_manager, address: 'Outra' } }];
+      const p = (await grava(c)).linhas[0].r;
+      verifica(!p.saved && p.changes.length === 1 && (await pag(mAna)).linhas[0].p.role_id === r.employee, '[página] mudar a função mostra o que ganha e perde, sem gravar nada');
+      verifica((await grava(c, false, p.confirm)).linhas[0].r.saved && (await pag(mAna)).linhas[0].p.role_id === r.store_manager, '[página] …confirmado, grava');
+      verifica(!(await um(mAdmin, { role: r.employee })).ok && !(await um(mAna, { stores: [L.B] })).ok && !(await um(mAna, { stores: [] })).ok, '[página] nem a si próprio, nem lojas de outra empresa, nem nenhuma');
+      const l = { type: 'add_store', store: loja2, members: [mAna] };
+      const a1 = (await tenta('select change_access($1, $2) as r', [E.A, JSON.stringify(l)])).linhas[0].r;
+      verifica(!a1.saved && (await tenta('select change_access($1, $2, $3) as r', [E.A, JSON.stringify(l), a1.confirm])).linhas[0].r.saved && (await pag(mAna)).linhas[0].p.stores.length === 2, '[lojas] juntar várias pessoas a uma loja');
+      verifica(!(await tenta('select change_access($1, $2)', [E.A, JSON.stringify({ ...l, store: L.B })])).ok, '[lojas] …nunca à de outra empresa');
+      const pin = (await tenta('select new_pin($1) as p', [mAna])).linhas[0]?.p;
+      verifica(/^[0-9]{6}$/.test(pin ?? '') && !(await tenta('select new_pin($1)', [mAdmin])).ok, '[PIN] o administrador dá um PIN novo (o seu muda-o na sua página)');
+      verifica((await um(mAna, { email: ' Novo.Ana@Teste.invalid ' })).ok && (await dono('select email from auth.users where id = $1', [U.ana]))[0].email === 'novo.ana@teste.invalid', '[email] muda também o email com que se entra');
+      verifica(!(await um(mAna, { email: 'gestor@teste.invalid' })).ok && !(await um(mAna, { email: '' })).ok && !(await um(mAna, { email: 'x' })).ok && !(await um(mAdmin, { email: 'y@y.pt' })).ok, '[email] não um já usado, vazio ou inválido, nem o seu');
+      const nova = { first_name: 'Rita', last_name: 'Página', email: '', phone: '912000111', role: r.employee, stores: [L.A], hr_by: 'person', invite: true, details: { gross_pay: '1100', contract_type: 'fixed_term' },
+        custom: Object.fromEntries((await tenta(`select id, options, type from custom_fields where company_id = '${E.A}' and required and voided_at is null`)).linhas.map((f) => [f.id, f.type === 'choice' ? f.options[0] : 'x'])) };
+      const j = await tenta('select add_person($1, $2) as r', [E.A, JSON.stringify(nova)]);
+      verifica(j.ok && (await pag(j.linhas[0].r.id)).linhas[0].p.fields.gross_pay === '1100.00', '[pessoas] o contrato fica logo preenchido');
+      const h = `encode(sha256(convert_to('${j.linhas[0].r.token}', 'utf8')), 'hex')`;
+      verifica((await dono(`select extract(day from expires_at - sent_at)::int as d from gioco.invites where token_hash = ${h}`))[0].d === 7, '[convite] dura 7 dias');
+      const ac = async (d) => (await dono(`select invite_accept(${h}, null, $1) as r`, [JSON.stringify(d)]))[0].r;
+      verifica((await ac({ nif: '1' })).status === 'invalid_nif' && (await ac({ gross_pay: '9' })).status === 'invalid_detail', '[convite] dados errados, ou que não são dela, não gastam o convite');
+      const fim = await ac({ nif: '245678901', address: 'Rua X' });
+      verifica(fim.status === 'ok' && (await pag(j.linhas[0].r.id)).linhas[0].p.fields.nif === '245678901', '[convite] a pessoa preenche a ficha de RH ao aceitar');
+      await passa('ana');
+      verifica((await tenta('select invite_accept($1, null, null)', ['x'])).ok === false, '[convite] …e ninguém o faz pela API');
     });
   }
   // PIN de alguém com tudo: nunca chega às áreas sensíveis

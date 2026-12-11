@@ -4,7 +4,7 @@ import { useState } from "react"
 import { useAccess } from "@/app/access"
 import { LoadFailed, Loading } from "@/components/status"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import { Badge } from "@/components/ui/badge"
 import {
   Dialog,
   DialogContent,
@@ -18,7 +18,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Field, FieldError, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -35,6 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { Switch } from "@/components/ui/switch"
 import { t, type TextKey } from "@/i18n"
 import {
   FIELD_TYPES,
@@ -50,7 +56,7 @@ export function CustomFieldsPage() {
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-lg font-medium">{t("fields.title")}</h1>
+        <h1 className="text-2xl font-semibold">{t("fields.title")}</h1>
         <Button onClick={() => setOpen("new")}>
           <Plus />
           {t("fields.add")}
@@ -59,7 +65,7 @@ export function CustomFieldsPage() {
       {failed && <LoadFailed retry={reload} />}
       {!data && !failed && <Loading />}
       {data && (
-        <div className="rounded-md border">
+        <div>
           <Table>
             <TableHeader>
               <TableRow>
@@ -132,15 +138,23 @@ function FieldDialog({
   const access = useAccess()
   const [title, setTitle] = useState(field?.title ?? "")
   const [type, setType] = useState<CustomField["type"]>(field?.type ?? "text")
-  const [options, setOptions] = useState(field?.options ?? [""])
+  const [options, setOptions] = useState(field?.options ?? [])
+  const [option, setOption] = useState("")
   const [required, setRequired] = useState(field?.required ?? false)
   const [error, setError] = useState<TextKey>()
   const [busy, setBusy] = useState(false)
 
+  const addOption = () => {
+    const o = option.trim()
+    if (o && !options.includes(o)) setOptions([...options, o])
+    setOption("")
+  }
   const submit = async (e: React.SubmitEvent) => {
     e.preventDefault()
     if (!title.trim()) return setError("fields.needsTitle")
-    if (type === "choice" && !options.some((o) => o.trim()))
+    const typed = option.trim() && !options.includes(option.trim())
+    const all = typed ? [...options, option.trim()] : options
+    if (type === "choice" && all.length === 0)
       return setError("fields.needsOptions")
     setBusy(true)
     const { error } = await supabase.rpc("save_custom_field", {
@@ -150,7 +164,7 @@ function FieldDialog({
         title,
         type,
         required,
-        options: type === "choice" ? options.filter((o) => o.trim()) : [],
+        options: type === "choice" ? all : [],
       },
     })
     setBusy(false)
@@ -196,57 +210,63 @@ function FieldDialog({
                 ))}
               </SelectContent>
             </Select>
+            <FieldDescription>
+              {FIELD_TYPES.map((x) => t(`fields.type.${x}`)).join(" · ")}
+            </FieldDescription>
           </Field>
           {type === "choice" && (
-            <section className="flex flex-col gap-2">
-              <h3 className="text-sm font-medium">{t("fields.options")}</h3>
-              {options.map((o, n) => (
-                <div key={n} className="flex gap-2">
-                  <Input
-                    aria-label={`${t("fields.option")} ${n + 1}`}
-                    maxLength={80}
-                    value={o}
-                    onChange={(e) =>
-                      setOptions(
-                        options.map((x, i) => (i === n ? e.target.value : x))
-                      )
-                    }
-                  />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={`${t("fields.removeOption")}: ${o || n + 1}`}
-                    onClick={() =>
-                      setOptions(options.filter((_, i) => i !== n))
-                    }
-                  >
-                    <X />
-                  </Button>
-                </div>
-              ))}
-              <Button
-                type="button"
-                variant="outline"
-                className="self-start"
-                onClick={() => setOptions([...options, ""])}
-              >
-                {t("fields.addOption")}
-              </Button>
-            </section>
+            <Field>
+              <FieldLabel htmlFor="field-option">
+                {t("fields.options")}
+              </FieldLabel>
+              <div className="flex flex-wrap items-center gap-2">
+                {options.map((o) => (
+                  <Badge key={o} variant="secondary" className="gap-1">
+                    {o}
+                    <button
+                      type="button"
+                      aria-label={`${t("fields.removeOption")}: ${o}`}
+                      onClick={() => setOptions(options.filter((x) => x !== o))}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </Badge>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  id="field-option"
+                  maxLength={80}
+                  value={option}
+                  onChange={(e) => setOption(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter") return
+                    e.preventDefault()
+                    addOption()
+                  }}
+                />
+                <Button type="button" variant="outline" onClick={addOption}>
+                  <Plus />
+                  {t("fields.addOption")}
+                </Button>
+              </div>
+            </Field>
           )}
           <Field orientation="horizontal">
-            <Checkbox
-              id="field-required"
-              checked={required}
-              onCheckedChange={(v) => setRequired(v === true)}
-            />
             <FieldLabel htmlFor="field-required">
               {t("fields.required")}
             </FieldLabel>
+            <Switch
+              id="field-required"
+              checked={required}
+              onCheckedChange={setRequired}
+            />
           </Field>
           {error && <FieldError>{t(error)}</FieldError>}
           <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
             <Button type="submit" disabled={busy}>
               {t(
                 busy ? "common.saving" : field ? "roles.save" : "fields.create"

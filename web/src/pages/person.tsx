@@ -1,14 +1,36 @@
-import { MoreHorizontal } from "lucide-react"
+import {
+  Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  FileText,
+  Pencil,
+  Plus,
+  Upload,
+} from "lucide-react"
 import { useState } from "react"
-import { Navigate, useNavigate, useSearchParams } from "react-router"
+import { Link, useNavigate, useSearchParams } from "react-router"
 
 import { useAccess } from "@/app/access"
 import { useAccessChange } from "@/components/access-change"
-import { BackLink } from "@/components/back-link"
-import { PersonStatus } from "@/components/person-status"
+import { FieldInput } from "@/components/field-input"
+import {
+  PersonMenu,
+  usePersonActions,
+  type PersonActions,
+} from "@/components/person-actions"
 import { LoadFailed, Loading } from "@/components/status"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,285 +38,928 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+import { Input } from "@/components/ui/input"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Textarea } from "@/components/ui/textarea"
 import routes from "@/config/routes.json"
 import { t, type TextKey } from "@/i18n"
 import {
   ADMINISTRATOR,
-  choicesIn,
-  permissionName,
-  setGrant,
-  statusOf,
+  refusal,
   useOverview,
-  valueName,
-  type Grants,
-  type Member,
   type Overview,
-  type Permission,
-  type Value,
 } from "@/lib/permissions"
+import {
+  customFields,
+  dateText,
+  fieldName,
+  FIELDS,
+  fieldsOf,
+  initials,
+  shortDate,
+  shown,
+  toSave,
+  usePerson,
+  valueOf,
+  canChange,
+  type PersonField,
+  type PersonPageData,
+} from "@/lib/person"
+import { supabase } from "@/lib/supabase"
+import { PasswordForm } from "@/pages/password"
 
-/** One person: /person?id=… */
-export function PersonPage() {
+const field = (key: string) => FIELDS.find((f) => f.key === key)!
+
+/** The page of one person (/person?id=…), or one's own (/my-page). */
+export function PersonPage({ mine }: { mine?: boolean }) {
+  const access = useAccess()
   const [params] = useSearchParams()
-  const { data, failed, reload } = useOverview(useAccess().company_id)
-  const m = data?.members.find((x) => x.id === params.get("id"))
-  if (data && !m) return <Navigate to={"/" + routes.people} replace />
+  const id = mine ? null : params.get("id")
+  const { data: p, failed, reload } = usePerson(access.company_id, id)
+  // Who manages people sees the others: the role, the stores and the ⋯ come from here.
+  const org = useOverview(access.sees_people ? access.company_id : "")
+  const all = () => {
+    reload()
+    org.reload()
+  }
+  const actions = usePersonActions(org.data, all)
+  if (failed) return <LoadFailed retry={reload} />
+  if (!p || (access.sees_people && !org.data && !org.failed)) return <Loading />
+  return (
+    <PersonView
+      key={p.id}
+      p={p}
+      org={org.data}
+      actions={actions}
+      reload={all}
+    />
+  )
+}
+
+function PersonView({
+  p,
+  org,
+  actions,
+  reload,
+}: {
+  p: PersonPageData
+  org?: Overview
+  actions: PersonActions
+  reload: () => void
+}) {
+  const member = org?.members.find((m) => m.id === p.id)
+  const own = p.is_me
+  const custom = customFields(p.custom_fields)
+  const tabs: { id: string; name: TextKey; show: boolean }[] = [
+    { id: "overview", name: "person.overview", show: true },
+    { id: "hr", name: "add.hr", show: !!p.fields },
+    { id: "agreement", name: "add.agreement", show: !!p.fields },
+    { id: "custom", name: "fields.title", show: custom.length > 0 },
+    { id: "documents", name: "person.documents", show: p.can.see_documents },
+    { id: "items", name: "add.items", show: p.can.see_items },
+    {
+      id: "security",
+      name: own ? "person.passwordAndPin" : "person.security",
+      show: true,
+    },
+    { id: "notes", name: "person.notes", show: !!p.notes },
+  ]
   return (
     <>
-      <BackLink to={"/" + routes.people} label={t("people.title")} />
-      {failed && <LoadFailed retry={reload} />}
-      {!data && !failed && <Loading />}
-      {data && m && (
-        <>
-          <div className="flex max-w-2xl flex-wrap items-center gap-2">
-            <h1 className="text-lg font-medium">{m.name}</h1>
-            <PersonStatus status={statusOf(m)} />
-            {data.can_edit && !m.is_me && !m.only_pin && (
-              <AdminMenu member={m} onDone={reload} />
-            )}
-          </div>
-          {m.is_admin ? (
-            <p>{t("person.fullAccess")}</p>
-          ) : (
-            <AccessForm key={m.id} member={m} data={data} />
+      {org && <Crumbs p={p} org={org} />}
+      <header className="flex flex-wrap items-center gap-4">
+        <Avatar className="size-16" aria-hidden>
+          <AvatarFallback className="text-xl">
+            {initials(p.name)}
+          </AvatarFallback>
+        </Avatar>
+        <div className="flex flex-1 flex-col gap-1">
+          <h1 className="text-2xl font-semibold">{p.name}</h1>
+          <p className="text-muted-foreground">
+            {[
+              p.role_name ?? t("common.nothing"),
+              p.all_stores
+                ? t("person.allStores")
+                : p.stores.map((s) => s.name).join(", "),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        {p.can.access && (
+          // Works with part C.
+          <Button variant="outline" disabled>
+            {t("person.enterAs")}
+          </Button>
+        )}
+        {member && org && (
+          <PersonMenu member={member} data={org} actions={actions} outlined />
+        )}
+      </header>
+      {actions.windows}
+      {p.status === "invited" && p.invite && (
+        <div className="flex flex-wrap items-center gap-4 rounded-lg border p-4">
+          <p className="flex-1">
+            {t("person.notAccepted", {
+              name: p.name.split(" ")[0],
+              sent: dateText(p.invite.sent),
+              expires: dateText(p.invite.expires),
+            })}
+          </p>
+          {p.can.invite && (
+            <Button variant="outline" onClick={() => actions.invite([p])}>
+              {t("invite.resend")}
+            </Button>
           )}
-        </>
+        </div>
       )}
+      <Tabs defaultValue="overview" className="gap-6">
+        <TabsList
+          variant="line"
+          className="w-full justify-start overflow-x-auto border-b"
+        >
+          {tabs
+            .filter((x) => x.show)
+            .map((x) => (
+              <TabsTrigger key={x.id} value={x.id} className="flex-none">
+                {t(x.name)}
+              </TabsTrigger>
+            ))}
+        </TabsList>
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+          <div className="min-w-0 flex-1">
+            <TabsContent value="overview">
+              <div className="min-h-64 rounded-lg border border-dashed" />
+            </TabsContent>
+            {(["hr", "agreement"] as const).map((g) => (
+              <TabsContent key={g} value={g}>
+                <Fields p={p} fields={fieldsOf(g)} reload={reload} />
+              </TabsContent>
+            ))}
+            <TabsContent value="custom">
+              <Fields p={p} fields={custom} reload={reload} />
+            </TabsContent>
+            <TabsContent value="documents">
+              <Documents p={p} />
+            </TabsContent>
+            <TabsContent value="items">
+              <Items p={p} reload={reload} />
+            </TabsContent>
+            <TabsContent value="security">
+              {own ? (
+                <Own p={p} />
+              ) : (
+                <Security p={p} actions={actions} reload={reload} />
+              )}
+            </TabsContent>
+            <TabsContent value="notes">
+              <Notes p={p} reload={reload} />
+            </TabsContent>
+          </div>
+          <Details p={p} org={org} reload={reload} />
+        </div>
+      </Tabs>
     </>
   )
 }
 
-/** Giving or taking the administrator status. */
-function AdminMenu({
-  member: m,
-  onDone,
-}: {
-  member: Member
-  onDone: () => void
-}) {
-  const { send, dialog } = useAccessChange(onDone)
+/** Organization › Name ▾, and the previous and next person. */
+function Crumbs({ p, org }: { p: PersonPageData; org: Overview }) {
+  const go = useNavigate()
+  const list = org.members.filter(
+    (m) => !m.external && m.status !== "deactivated"
+  )
+  const at = list.findIndex((m) => m.id === p.id)
+  const to = (id: string) => `/${routes.person}?id=${id}`
+  const step = (n: number) => list[at + n] && go(to(list[at + n].id))
   return (
-    <>
+    <nav
+      aria-label={t("person.where")}
+      className="flex flex-wrap items-center gap-2"
+    >
+      <Link to={"/" + routes.people} className="text-muted-foreground">
+        {t("org.title")}
+      </Link>
+      <ChevronRight className="size-4 text-muted-foreground" />
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
+          <Button variant="ghost" size="sm">
+            {p.name}
+            <ChevronDown />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="start"
+          className="max-h-80 w-auto overflow-y-auto"
+        >
+          {list.map((m) => (
+            <DropdownMenuItem key={m.id} onSelect={() => go(to(m.id))}>
+              {m.name}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {at >= 0 && (
+        <div className="ml-auto flex items-center gap-1">
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={t("people.actions")}
+            aria-label={t("person.previous")}
+            disabled={at === 0}
+            onClick={() => step(-1)}
           >
-            <MoreHorizontal />
+            <ChevronLeft />
           </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          <DropdownMenuItem
-            onSelect={() =>
-              send({ type: "admin", member: m.id, admin: !m.is_admin })
-            }
+          <span className="text-muted-foreground tabular-nums">
+            {at + 1}/{list.length}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("person.next")}
+            disabled={at === list.length - 1}
+            onClick={() => step(1)}
           >
-            {t(m.is_admin ? "person.removeAdmin" : "person.makeAdmin")}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {dialog}
+            <ChevronRight />
+          </Button>
+        </div>
+      )}
+    </nav>
+  )
+}
+
+/** The column on the right. */
+function Details({
+  p,
+  org,
+  reload,
+}: {
+  p: PersonPageData
+  org?: Overview
+  reload: () => void
+}) {
+  const roles = (org?.roles ?? []).filter(
+    (r) => r.key !== ADMINISTRATOR || (p.status === "active" && !p.only_pin)
+  )
+  return (
+    <aside className="flex flex-col gap-4 rounded-lg border p-4 lg:w-80">
+      <h2 className="text-xs font-medium text-muted-foreground uppercase">
+        {t("person.details")}
+      </h2>
+      {p.fields &&
+        ["email", "phone"].map((k) => (
+          <EditField
+            key={k}
+            p={p}
+            f={field(k)}
+            reload={reload}
+            copy={k === "email"}
+          />
+        ))}
+      <EditField
+        p={p}
+        f={field("role")}
+        reload={reload}
+        roles={roles}
+        text={p.role_name ?? ""}
+      />
+      <EditField
+        p={p}
+        f={field("stores")}
+        reload={reload}
+        stores={org?.stores}
+        text={
+          p.all_stores
+            ? t("person.allStores")
+            : p.stores.map((s) => s.name).join(", ")
+        }
+      />
+      <EditField p={p} f={field("start")} reload={reload} />
+    </aside>
+  )
+}
+
+function Fields({
+  p,
+  fields,
+  reload,
+}: {
+  p: PersonPageData
+  fields: PersonField[]
+  reload: () => void
+}) {
+  return (
+    <div className="grid max-w-3xl gap-6 sm:grid-cols-2">
+      {fields.map((f) => (
+        <EditField key={f.key} p={p} f={f} reload={reload} />
+      ))}
+    </div>
+  )
+}
+
+/** A field with a pencil: it becomes editable, with Cancel and Save. */
+function EditField({
+  p,
+  f,
+  reload,
+  copy,
+  text,
+  roles,
+  stores,
+}: {
+  p: PersonPageData
+  f: PersonField
+  reload: () => void
+  copy?: boolean
+  /** What is read, when it is not the value itself. */
+  text?: string
+  roles?: { id: string; name: string }[]
+  stores?: { id: string; name: string }[]
+}) {
+  const value = valueOf(p, f)
+  const [draft, setDraft] = useState<string>()
+  const [saved, setSaved] = useState(false)
+  const { send, busy, dialog } = useAccessChange(() => {
+    setDraft(undefined)
+    setSaved(true)
+    setTimeout(() => setSaved(false), 3000)
+    reload()
+  }, "save_people")
+  const name = fieldName(f)
+  const id = "field-" + f.key
+  const read = text ?? shown(f, value, { roles: [], stores: [] })
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-muted-foreground" id={id + "-label"}>
+        {name}
+      </span>
+      {draft === undefined ? (
+        <div className="flex min-h-8 items-center gap-2">
+          <span className="flex-1 break-words">
+            {read || t("common.nothing")}
+          </span>
+          {copy && value && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`${t("invite.copy")}: ${name}`}
+              onClick={() => void navigator.clipboard.writeText(value)}
+            >
+              <Copy />
+            </Button>
+          )}
+          {saved ? (
+            <Check aria-label={t("common.saved")} className="size-4" />
+          ) : (
+            canChange(p, f) && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`${t("common.edit")}: ${name}`}
+                onClick={() => setDraft(value)}
+              >
+                <Pencil />
+              </Button>
+            )
+          )}
+        </div>
+      ) : (
+        <form
+          className="flex flex-col gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void send({
+              changes: [{ member: p.id, fields: toSave([[f, draft]]) }],
+            })
+          }}
+        >
+          <FieldInput
+            field={f}
+            id={id}
+            label={name}
+            value={draft}
+            onChange={setDraft}
+            roles={roles}
+            stores={stores}
+            autoFocus
+          />
+          {dialog}
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setDraft(undefined)}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" size="sm" disabled={busy}>
+              {t(busy ? "common.saving" : "common.save")}
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
+  )
+}
+
+function TabHeader({ children }: { children?: React.ReactNode }) {
+  return <div className="mb-4 flex justify-end gap-2">{children}</div>
+}
+
+function Documents({ p }: { p: PersonPageData }) {
+  return (
+    <>
+      <TabHeader>
+        {p.can.documents && (
+          // The files will live in SharePoint: waiting for Manel's yes on where.
+          <Button variant="outline" disabled>
+            <Upload />
+            {t("person.upload")}
+          </Button>
+        )}
+      </TabHeader>
+      <ul className="divide-y">
+        <li className="flex items-center gap-2 py-3 text-muted-foreground">
+          <FileText className="size-4" />
+          {t("person.noDocuments")}
+        </li>
+      </ul>
     </>
   )
 }
 
-/** Role, stores and exceptions. What cannot be given is not offered. */
-function AccessForm({ member: m, data }: { member: Member; data: Overview }) {
-  const go = useNavigate()
-  const [roleId, setRoleId] = useState(m.role_id ?? "")
-  const [allStores, setAllStores] = useState(m.all_stores)
-  const [stores, setStores] = useState(m.stores)
-  const [exceptions, setExceptions] = useState<Grants>(m.exceptions ?? {})
-  const [pending, setPending] = useState<string[]>([])
+function Items({ p, reload }: { p: PersonPageData; reload: () => void }) {
+  const [adding, setAdding] = useState(false)
   const [error, setError] = useState<TextKey>()
-  const { send, busy, dialog } = useAccessChange(() => go("/" + routes.people))
-  const canEdit = data.can_edit && !m.is_me
-
-  const role = data.roles.find((r) => r.id === roleId)
-  const ofRole = (key: string): Value => role?.grants?.[key] ?? ""
-  // What this person can be given; with only a PIN, nothing beyond their own data.
-  const choices = (p: Permission): Value[] =>
-    p.admin_only || (m.only_pin && p.key !== "see_personal_info")
-      ? []
-      : ["", ...choicesIn(p, role).filter((v) => !m.only_pin || v === "self")]
-  // Only what differs from the role, and is possible in it.
-  const real = Object.fromEntries(
-    data.catalog
-      .filter(
-        (p) =>
-          p.key in exceptions &&
-          exceptions[p.key] !== ofRole(p.key) &&
-          choices(p).includes(exceptions[p.key])
-      )
-      .map((p) => [p.key, exceptions[p.key]])
-  )
-  const set = (key: string, v: Value) => {
-    const all: Grants = {}
-    for (const p of data.catalog) all[p.key] = real[p.key] ?? ofRole(p.key)
-    setExceptions(setGrant(all, data.catalog, key, v))
-    setPending(pending.filter((k) => k !== key))
+  const run = async (q: PromiseLike<{ error: { message: string } | null }>) => {
     setError(undefined)
+    const { error } = await q
+    if (error) return setError(refusal(error.message))
+    setAdding(false)
+    reload()
   }
-  const shown = data.catalog.filter(
-    (p) => p.key in real || pending.includes(p.key)
+  return (
+    <>
+      <TabHeader>
+        {p.can.items && (
+          <Button variant="outline" onClick={() => setAdding(true)}>
+            <Plus />
+            {t("add.addItem")}
+          </Button>
+        )}
+      </TabHeader>
+      {error && <FieldError>{t(error)}</FieldError>}
+      <ul className="divide-y">
+        {(p.items ?? []).map((i) => (
+          <li key={i.id} className="flex flex-wrap items-center gap-4 py-3">
+            <span
+              className={
+                "flex-1 " +
+                (i.returned ? "text-muted-foreground" : "font-medium")
+              }
+            >
+              {i.name}
+            </span>
+            <span className="text-muted-foreground">
+              {t("items.handed", { date: dateText(i.handed) })}
+              {i.returned &&
+                ` · ${t("items.returnedOn", { date: dateText(i.returned) })}`}
+            </span>
+            {i.returned ? (
+              <Badge variant="secondary">{t("items.returned")}</Badge>
+            ) : (
+              p.can.items && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    run(supabase.rpc("return_item", { p_item: i.id }))
+                  }
+                >
+                  {t("items.markReturned")}
+                </Button>
+              )
+            )}
+          </li>
+        ))}
+        {p.items?.length === 0 && (
+          <li className="py-3 text-muted-foreground">{t("items.none")}</li>
+        )}
+      </ul>
+      {adding && (
+        <AddItem
+          onClose={() => setAdding(false)}
+          onSave={(name, on) =>
+            run(
+              supabase.rpc("hand_item", {
+                p_member: p.id,
+                p_name: name,
+                p_on: on,
+              })
+            )
+          }
+        />
+      )}
+    </>
   )
-  const addable = data.catalog.filter(
-    (p) => !shown.includes(p) && choices(p).some((v) => v !== ofRole(p.key))
-  )
+}
 
-  const submit = (e: React.SubmitEvent) => {
+function AddItem({
+  onClose,
+  onSave,
+}: {
+  onClose: () => void
+  onSave: (name: string, on: string) => void
+}) {
+  const [name, setName] = useState("")
+  const [on, setOn] = useState(() => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`
+  })
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent aria-describedby={undefined}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (name.trim() && on) onSave(name, on)
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t("add.addItem")}</DialogTitle>
+          </DialogHeader>
+          <Field>
+            <FieldLabel htmlFor="item-name">{t("add.item")}</FieldLabel>
+            <Input
+              id="item-name"
+              maxLength={120}
+              autoFocus
+              value={name}
+              placeholder={t("add.itemExamples")}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+          <Field>
+            <FieldLabel htmlFor="item-on">{t("items.handedOn")}</FieldLabel>
+            <Input
+              id="item-on"
+              type="date"
+              value={on}
+              onChange={(e) => setOn(e.target.value)}
+            />
+          </Field>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={!name.trim() || !on}>
+              {t("common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function Notes({ p, reload }: { p: PersonPageData; reload: () => void }) {
+  const [writing, setWriting] = useState(false)
+  const [body, setBody] = useState("")
+  const [error, setError] = useState<TextKey>()
+  const save = async (e: React.SubmitEvent) => {
     e.preventDefault()
-    if (!roleId) return setError("person.chooseRole")
-    if (pending.length > 0) return setError("person.chooseLevel")
-    setError(undefined)
-    void send({
-      type: "person",
-      member: m.id,
-      role: roleId,
-      exceptions: real,
-      all_stores: allStores,
-      stores: allStores ? [] : stores,
+    const { error } = await supabase.rpc("add_note", {
+      p_member: p.id,
+      p_body: body,
     })
+    if (error) return setError(refusal(error.message))
+    setWriting(false)
+    setBody("")
+    reload()
   }
-  const check = (
+  return (
+    <>
+      <TabHeader>
+        <Button variant="outline" onClick={() => setWriting(true)}>
+          <Plus />
+          {t("notes.add")}
+        </Button>
+      </TabHeader>
+      <ul className="divide-y">
+        {(p.notes ?? []).map((n) => (
+          <li key={n.id} className="flex flex-wrap gap-4 py-3">
+            <span className="flex-1 whitespace-pre-line">{n.body}</span>
+            <span className="text-muted-foreground">
+              {n.author} · {shortDate(n.at)}
+            </span>
+          </li>
+        ))}
+        {p.notes?.length === 0 && (
+          <li className="py-3 text-muted-foreground">{t("notes.none")}</li>
+        )}
+      </ul>
+      <Dialog open={writing} onOpenChange={setWriting}>
+        <DialogContent aria-describedby={undefined}>
+          <form onSubmit={save} className="flex flex-col gap-4">
+            <DialogHeader>
+              <DialogTitle>{t("notes.add")}</DialogTitle>
+            </DialogHeader>
+            <Textarea
+              aria-label={t("notes.add")}
+              maxLength={4000}
+              autoFocus
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+            />
+            {error && <FieldError>{t(error)}</FieldError>}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setWriting(false)}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" disabled={!body.trim()}>
+                {t("common.save")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+function Row({
+  label,
+  value,
+  children,
+}: {
+  label: TextKey
+  value?: string
+  children?: React.ReactNode
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-4 py-4">
+      <span className="w-40 font-medium">{t(label)}</span>
+      <span className="flex-1 text-muted-foreground">{value}</span>
+      {children}
+    </li>
+  )
+}
+
+/** Login and security, of somebody else. Part C turns on the ones disabled. */
+function Security({
+  p,
+  actions,
+  reload,
+}: {
+  p: PersonPageData
+  actions: PersonActions
+  reload: () => void
+}) {
+  const [email, setEmail] = useState(false)
+  const [pin, setPin] = useState<string>()
+  const [error, setError] = useState<TextKey>()
+  const admin = p.can.access
+  const newPin = async () => {
+    setError(undefined)
+    const { data, error } = await supabase.rpc("new_pin", { p_member: p.id })
+    if (error) return setError(refusal(error.message))
+    setPin(String(data))
+  }
+  return (
+    <>
+      {error && <FieldError>{t(error)}</FieldError>}
+      <ul className="divide-y">
+        <Row label="person.field.email" value={p.fields?.email}>
+          {p.can.email && (
+            <Button variant="outline" onClick={() => setEmail(true)}>
+              {t("security.changeEmail")}
+            </Button>
+          )}
+        </Row>
+        {p.status !== "active" && p.status !== "deactivated" && (
+          <Row
+            label="security.invitation"
+            value={
+              p.invite
+                ? `${t("status.invited")} · ${t("invite.expiresOn", { date: shortDate(p.invite.expires) })}`
+                : t("status.notInvited")
+            }
+          >
+            {p.can.invite && (
+              <Button variant="outline" onClick={() => actions.invite([p])}>
+                {t(p.invite ? "security.resend" : "invite.sendOne")}
+              </Button>
+            )}
+          </Row>
+        )}
+        {admin && !p.only_pin && (
+          <Row label="security.password">
+            <Button variant="outline" disabled>
+              {t("security.forcePassword")}
+            </Button>
+          </Row>
+        )}
+        {admin && (
+          <Row label="security.pin">
+            <Button variant="outline" disabled={!p.can.pin} onClick={newPin}>
+              {t("security.newPin")}
+            </Button>
+          </Row>
+        )}
+        {admin && (
+          <Row label="security.devices">
+            <Button variant="outline" disabled>
+              {t("security.signOutAll")}
+            </Button>
+          </Row>
+        )}
+        {p.can.deactivate && (
+          <Row label="security.account">
+            <Button variant="outline" disabled>
+              {t("person.deactivate")}
+            </Button>
+          </Row>
+        )}
+      </ul>
+      {email && (
+        <EmailDialog
+          p={p}
+          onClose={() => setEmail(false)}
+          onDone={() => {
+            setEmail(false)
+            reload()
+          }}
+        />
+      )}
+      {pin && (
+        <Dialog open onOpenChange={() => setPin(undefined)}>
+          <DialogContent aria-describedby={undefined}>
+            <DialogHeader>
+              <DialogTitle>{t("security.pinOf", { name: p.name })}</DialogTitle>
+            </DialogHeader>
+            <p className="text-2xl font-medium tracking-widest tabular-nums">
+              {pin}
+            </p>
+            <p>{t("invite.pinOnce")}</p>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
+  )
+}
+
+function EmailDialog({
+  p,
+  onClose,
+  onDone,
+}: {
+  p: PersonPageData
+  onClose: () => void
+  onDone: () => void
+}) {
+  const [value, setValue] = useState(p.fields?.email ?? "")
+  const { send, busy, dialog } = useAccessChange(onDone, "save_people")
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent aria-describedby={undefined}>
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void send({ changes: [{ member: p.id, fields: { email: value } }] })
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>{t("security.changeEmail")}</DialogTitle>
+          </DialogHeader>
+          <Field>
+            <FieldLabel htmlFor="new-email">
+              {t("person.field.email")}
+            </FieldLabel>
+            <Input
+              id="new-email"
+              type="email"
+              maxLength={200}
+              autoFocus
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            />
+          </Field>
+          {dialog}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {t(busy ? "common.saving" : "common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+/** On one's own page: only the password and the PIN. */
+function Own({ p }: { p: PersonPageData }) {
+  const [open, setOpen] = useState<"password" | "pin">()
+  const [done, setDone] = useState<"password" | "pin">()
+  const close = (what?: "password" | "pin") => {
+    setOpen(undefined)
+    setDone(what)
+  }
+  return (
+    <>
+      <ul className="divide-y">
+        {!p.by_pin && (
+          <Row
+            label="security.password"
+            value={done === "password" ? t("common.saved") : undefined}
+          >
+            <Button variant="outline" onClick={() => setOpen("password")}>
+              {t("security.changePassword")}
+            </Button>
+          </Row>
+        )}
+        {p.has_pin && (
+          <Row
+            label="security.pin"
+            value={done === "pin" ? t("common.saved") : undefined}
+          >
+            <Button variant="outline" onClick={() => setOpen("pin")}>
+              {t("security.changePin")}
+            </Button>
+          </Row>
+        )}
+      </ul>
+      <Dialog open={!!open} onOpenChange={(o) => !o && close()}>
+        <DialogContent aria-describedby={undefined}>
+          <DialogHeader>
+            <DialogTitle>
+              {t(
+                open === "pin"
+                  ? "security.changePin"
+                  : "security.changePassword"
+              )}
+            </DialogTitle>
+          </DialogHeader>
+          {open === "password" && (
+            <PasswordForm onSaved={() => close("password")} />
+          )}
+          {open === "pin" && <PinForm onSaved={() => close("pin")} />}
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
+function PinForm({ onSaved }: { onSaved: () => void }) {
+  const access = useAccess()
+  const [first, setFirst] = useState("")
+  const [second, setSecond] = useState("")
+  const [error, setError] = useState<TextKey>()
+  const submit = async (e: React.SubmitEvent) => {
+    e.preventDefault()
+    if (!/^\d{6}$/.test(first)) return setError("pin.invalid")
+    if (first !== second) return setError("pin.different")
+    const { error } = await supabase.rpc("set_my_pin", {
+      p_company: access.company_id,
+      p_pin: first,
+    })
+    if (error) return setError(refusal(error.message))
+    onSaved()
+  }
+  const box = (
     id: string,
-    label: string,
-    on: boolean,
-    set: (on: boolean) => void
+    label: TextKey,
+    v: string,
+    set: (v: string) => void
   ) => (
-    <Field orientation="horizontal" key={id}>
-      <Checkbox
+    <Field>
+      <FieldLabel htmlFor={id}>{t(label)}</FieldLabel>
+      <Input
         id={id}
-        checked={on}
-        disabled={!canEdit}
-        onCheckedChange={(v) => set(v === true)}
+        type="password"
+        inputMode="numeric"
+        autoComplete="off"
+        maxLength={6}
+        value={v}
+        onChange={(e) => set(e.target.value.replace(/\D/g, ""))}
       />
-      <FieldLabel htmlFor={id}>{label}</FieldLabel>
     </Field>
   )
   return (
-    <form onSubmit={submit} className="flex max-w-2xl flex-col gap-6">
-      <Field>
-        <FieldLabel htmlFor="role">{t("person.role")}</FieldLabel>
-        <Select value={roleId} onValueChange={setRoleId} disabled={!canEdit}>
-          <SelectTrigger id="role">
-            <SelectValue placeholder={t("person.chooseRole")} />
-          </SelectTrigger>
-          <SelectContent>
-            {data.roles
-              .filter((r) => r.key !== ADMINISTRATOR)
-              .map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.name}
-                </SelectItem>
-              ))}
-          </SelectContent>
-        </Select>
-      </Field>
-      <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-medium">{t("person.stores")}</h2>
-        {(canEdit || allStores) &&
-          check("all-stores", t("person.allStores"), allStores, setAllStores)}
-        {!allStores &&
-          data.stores.map((s) =>
-            check("store-" + s.id, s.name, stores.includes(s.id), (on) =>
-              setStores(
-                on ? [...stores, s.id] : stores.filter((x) => x !== s.id)
-              )
-            )
-          )}
-      </section>
-      {(canEdit ? shown.length + addable.length : shown.length) > 0 && (
-        <section className="flex flex-col gap-3">
-          <h2 className="text-sm font-medium">{t("person.exceptions")}</h2>
-          {shown.map((p) => {
-            const name = t(permissionName(p.key))
-            return (
-              <div
-                key={p.key}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border p-3"
-              >
-                <span className="flex-1 font-medium">{name}</span>
-                <span className="text-sm text-muted-foreground">
-                  {t("person.role")}: {t(valueName(ofRole(p.key), role))}
-                </span>
-                <span className="flex items-center gap-2 text-sm">
-                  {t("person.this")}:
-                  {canEdit ? (
-                    <Select
-                      value={p.key in real ? real[p.key] || "off" : ""}
-                      onValueChange={(v) =>
-                        set(p.key, v === "off" ? "" : (v as Value))
-                      }
-                    >
-                      <SelectTrigger aria-label={name}>
-                        <SelectValue placeholder={t("person.choose")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {choices(p)
-                          .filter((v) => v !== ofRole(p.key))
-                          .map((v) => (
-                            <SelectItem key={v} value={v || "off"}>
-                              {t(valueName(v, role))}
-                            </SelectItem>
-                          ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    t(valueName(real[p.key], role))
-                  )}
-                </span>
-                {canEdit && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    aria-label={`${t("person.reset")}: ${name}`}
-                    onClick={() => set(p.key, ofRole(p.key))}
-                  >
-                    {t("person.reset")}
-                  </Button>
-                )}
-              </div>
-            )
-          })}
-          {canEdit && addable.length > 0 && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" className="self-start">
-                  {t("person.addException")}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start">
-                {addable.map((p) => (
-                  <DropdownMenuItem
-                    key={p.key}
-                    onSelect={() => setPending([...pending, p.key])}
-                  >
-                    {t(permissionName(p.key))}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </section>
-      )}
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      {box("pin-new", "pin.new", first, setFirst)}
+      {box("pin-repeat", "pin.repeat", second, setSecond)}
       {error && <FieldError>{t(error)}</FieldError>}
-      {dialog}
-      {canEdit && (
-        <Button type="submit" disabled={busy} className="self-start">
-          {t(busy ? "common.saving" : "common.save")}
-        </Button>
-      )}
+      <Button type="submit">{t("common.save")}</Button>
     </form>
   )
 }
