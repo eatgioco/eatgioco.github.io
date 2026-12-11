@@ -2,13 +2,15 @@ import {
   ChevronsUpDown,
   CircleUser,
   ContactRound,
+  KeyRound,
   LogOut,
+  ShieldCheck,
   Users,
   type LucideIcon,
 } from "lucide-react"
 import { Link, Navigate, Outlet, useLocation } from "react-router"
 
-import { useAccess, useAccessState } from "@/app/access"
+import { useAccess, useAccessState, type Access } from "@/app/access"
 import { LanguageMenu } from "@/components/language"
 import { Button } from "@/components/ui/button"
 import {
@@ -57,15 +59,30 @@ export function SignedIn() {
 
 /** Pages of the administrator. The database refuses everyone else anyway. */
 export function AdminOnly() {
-  return useAccess().role === "admin" ? (
+  return useAccess().is_admin ? (
     <Outlet />
   ) : (
     <Navigate to={"/" + routes.contacts} replace />
   )
 }
 
-type Entry = { to: string; label: TextKey; icon: LucideIcon }
-type Group = { label: TextKey; adminOnly?: boolean; entries: Entry[] }
+/** Pages for whoever may see an area. */
+export function AreaOnly({ area }: { area: string }) {
+  return useAccess().areas[area] ? (
+    <Outlet />
+  ) : (
+    <Navigate to={"/" + routes.contacts} replace />
+  )
+}
+
+type Entry = {
+  to: string
+  label: TextKey
+  icon: LucideIcon
+  show?: (a: Access) => boolean
+}
+type Group = { label: TextKey; entries: Entry[] }
+const managesPeople = (a: Access) => !!a.areas.people
 
 // The side menu. A page joins it when it is ready.
 const MENU: Group[] = [
@@ -77,9 +94,25 @@ const MENU: Group[] = [
   },
   {
     label: "nav.admin",
-    adminOnly: true,
     entries: [
-      { to: "/" + routes.accounts, label: "nav.accounts", icon: Users },
+      {
+        to: "/" + routes.accounts,
+        label: "nav.accounts",
+        icon: Users,
+        show: (a) => a.is_admin,
+      },
+      {
+        to: "/" + routes.roles,
+        label: "nav.roles",
+        icon: ShieldCheck,
+        show: managesPeople,
+      },
+      {
+        to: "/" + routes.access,
+        label: "nav.access",
+        icon: KeyRound,
+        show: managesPeople,
+      },
     ],
   },
 ]
@@ -121,8 +154,12 @@ function SideMenu() {
         )}
       </SidebarHeader>
       <SidebarContent>
-        {MENU.filter((g) => !g.adminOnly || access.role === "admin").map(
-          (g) => (
+        {MENU.map((g) => ({
+          ...g,
+          entries: g.entries.filter((e) => !e.show || e.show(access)),
+        }))
+          .filter((g) => g.entries.length > 0)
+          .map((g) => (
             <SidebarGroup key={g.label}>
               <SidebarGroupLabel>{t(g.label)}</SidebarGroupLabel>
               <SidebarMenu>
@@ -138,8 +175,7 @@ function SideMenu() {
                 ))}
               </SidebarMenu>
             </SidebarGroup>
-          )
-        )}
+          ))}
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>
@@ -151,7 +187,7 @@ function SideMenu() {
                   <span className="flex flex-1 flex-col">
                     <span>{access.name}</span>
                     <span className="text-xs text-muted-foreground">
-                      {t(`role.${access.role}`)}
+                      {access.is_admin ? t("role.admin") : access.role_name}
                     </span>
                   </span>
                   <ChevronsUpDown />

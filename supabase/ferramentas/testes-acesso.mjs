@@ -70,7 +70,7 @@ try {
   await q(`insert into stores (id, company_id, code, name) values ($1, $2, 'ta1', 'Loja A'), ($3, $4, 'tb1', 'Loja B')`, [L.A, E.A, L.B, E.B]);
   const membros = [['adminA', 'A', 'admin'], ['donoA', 'A', 'owner'], ['gerenteA', 'A', 'manager'], ['staffA', 'A', 'staff'], ['adminB', 'B', 'admin']];
   for (const [u, e, papel] of membros) {
-    await q('insert into members (company_id, user_id, name, role) values ($1, $2, $3, $4)', [E[e], U[u], u, papel]);
+    await q('insert into members (company_id, user_id, name, role, all_stores, can_grant_admin, personal_pages) values ($1, $2, $3, $4, true, $5, $5)', [E[e], U[u], u, papel, papel === 'admin']);
   }
 
   // Um registo em CADA tabela, para cada empresa (preenchido automaticamente).
@@ -89,12 +89,14 @@ try {
     'permissions.level': 'read', 'permissions.area': 'zz_test', 'permissions.role': 'staff', 'job_status.result': 'ok',
   };
   const semeado = { A: {}, B: {} };
+  semeado.A.members = (await q('select id from members where user_id = $1', [U.staffA])).rows[0].id;
+  semeado.B.members = (await q('select id from members where user_id = $1', [U.adminB])).rows[0].id;
   const porFazer = [...tabelas];
   for (let volta = 0; volta < 6 && porFazer.length; volta++) {
     for (const t of [...porFazer]) {
       const fkT = fks.filter((f) => f.table_name === t.tabela && f.column_name !== 'company_id' && f.column_name !== 'store_id');
       // receitas_componentes: só um dos pais
-      const ignorar = t.tabela === 'recipe_components' ? ['parent_preparation_id'] : t.tabela === 'permissions' ? ['member_id'] : [];
+      const ignorar = t.tabela === 'recipe_components' ? ['parent_preparation_id'] : t.tabela === 'permissions' ? ['member_id', 'role_id'] : [];
       if (fkT.some((f) => !ignorar.includes(f.column_name) && !semeado.A[f.ref] && f.ref !== t.tabela)) continue;
       let ok2 = true;
       for (const e of ['A', 'B']) {
@@ -128,6 +130,8 @@ try {
   for (const t of porFazer) falhas.push(`(preparação) dependências por resolver em ${t.tabela}`);
   // Tabelas que só se tocam por funções (nem o administrador as lê pela API).
   const SO_FUNCOES = ['store_pins'];
+  // Só se alteram pelas funções (save_role, save_access…).
+  const SO_LEITURA = ['permissions', 'roles', 'member_stores'];
   const comDados = tabelas.filter((t) => semeado.A[t.tabela] && !SO_FUNCOES.includes(t.tabela));
 
   // ================================================================ 1
@@ -275,12 +279,12 @@ try {
         verifica(le === (nivel !== ''), `[papéis] ${papel} ${nivel ? 'lê' : 'NÃO lê'} ${t.tabela} (área ${t.area})`);
         const w = await tenta(`update ${t.tabela} set updated_at = now() where id = $1 returning id`, [semeado.A[t.tabela]]);
         const escreve = w.ok && w.linhas.length === 1;
-        verifica(escreve === (nivel === 'write'), `[papéis] ${papel} ${nivel === 'write' ? 'altera' : 'NÃO altera'} ${t.tabela} (área ${t.area})`);
+        verifica(escreve === (nivel === 'write' && !SO_LEITURA.includes(t.tabela)), `[papéis] ${papel} ${nivel === 'write' ? 'altera' : 'NÃO altera'} ${t.tabela} (área ${t.area})`);
       });
     }
     await como('adminA', async () => {
       const w = await tenta(`update ${t.tabela} set updated_at = now() where id = $1 returning id`, [semeado.A[t.tabela]]);
-      verifica(w.ok && w.linhas.length === 1, `[papéis] administrador altera ${t.tabela}`);
+      verifica((w.ok && w.linhas.length === 1) === !SO_LEITURA.includes(t.tabela), `[papéis] administrador ${SO_LEITURA.includes(t.tabela) ? 'NÃO altera directamente' : 'altera'} ${t.tabela}`);
     });
   }
   // casos concretos, em linguagem do dia a dia
@@ -298,7 +302,7 @@ try {
     ['donoA', `update members set role = 'admin' where user_id = '${U.donoA}' returning id`, 'vazio', 'dono NÃO muda papéis (só o administrador)'],
     ['donoA', `select * from audit_log`, 'le', 'dono consulta a auditoria'],
     ['staffA', `select * from audit_log`, 'vazio', 'staff NÃO vê a auditoria'],
-    ['adminA', `insert into members (company_id, user_id, name, role) values ('${E.A}', '${U.semEmpresa}', 'novo', 'staff')`, true, 'administrador cria contas'],
+    ['adminA', `insert into members (company_id, user_id, name, role) values ('${E.A}', '${U.semEmpresa}', 'novo', 'staff')`, false, 'nem o administrador cria contas por fora das funções'],
     ['donoA', `insert into members (company_id, user_id, name, role) values ('${E.A}', '${U.semEmpresa}', 'novo', 'staff')`, false, 'dono NÃO cria contas'],
   ];
   for (const [u, sql, esperado, desc] of casos) {
@@ -311,10 +315,7 @@ try {
   // ajuste por pessoa: o administrador dá ao staff leitura do banco
   await como('staffA', async () => verifica((await tenta('select id from bank_transactions')).linhas.length === 0, '[papéis] antes do ajuste, staff não vê o banco'));
   const mStaff = (await q('select id from members where user_id = $1', [U.staffA])).rows[0].id;
-  await como('adminA', async () => {
-    const r = await tenta(`insert into permissions (company_id, member_id, area, level) values ($1, $2, 'banking', 'read')`, [E.A, mStaff]);
-    verifica(r.ok, '[papéis] administrador ajusta as permissões de uma pessoa');
-  });
+  await como('adminA', async () => verifica(!(await tenta(`insert into permissions (company_id, member_id, area, level) values ($1, $2, 'banking', 'read')`, [E.A, mStaff])).ok, '[papéis] nem o administrador mexe nas permissões por fora das funções'));
   await q(`insert into permissions (company_id, member_id, area, level) values ($1, $2, 'banking', 'read')`, [E.A, mStaff]);
   await como('staffA', async () => {
     verifica((await tenta('select id from bank_transactions')).linhas.length === 1, '[papéis] depois do ajuste, staff lê o banco');
@@ -349,7 +350,7 @@ try {
   await q(`select pin_link_user($1, 'pin-ensaio@teste.invalid')`, [pessoaPin]);
   await como('pin', async () => {
     const a = (await tenta('select my_access() as a')).linhas[0].a;
-    verifica(a.length === 1 && a[0].role === 'staff' && a[0].areas.banking === '' && a[0].areas.cash === 'write', '[pin] quem entra com PIN fica com o papel staff');
+    verifica(a.length === 1 && a[0].role_name === 'Staff' && !a[0].is_admin && a[0].areas.banking === '' && a[0].areas.cash === 'write', '[pin] quem entra com PIN fica com o papel staff');
     verifica(!(await tenta(`select set_store_pin('${pessoaPin}', '593826')`)).ok, '[pin] staff não muda PINs');
   });
   // ============================================================ página de administrador: contas
@@ -359,7 +360,7 @@ try {
     verifica(!(await tenta(`select set_store_pin('${pessoaPin}', '593826')`)).ok, `[contas] ${papel} não define PINs na A`);
     verifica(!(await tenta(`select set_account_active((select id from members where person_id = '${pessoaPin}'), false)`)).ok, `[contas] ${papel} não desativa contas da A`);
   });
-  const idDe = async (u) => (await q('select id from members where user_id = $1', [U[u]])).rows[0].id;
+  const idDe = async (u) => (await q('select id from members where $1 in (user_id, pin_user_id)', [U[u]])).rows[0].id;
   const [mPin, mAdmin] = [await idDe('pin'), await idDe('adminA')];
   for (const papel of ['donoA', 'adminB']) await como(papel, async () => verifica(!(await tenta(`select set_account_active('${mPin}', false)`)).ok, `[contas] ${papel} não desativa, mesmo sabendo o número da conta`));
   await como('adminA', async () => {
@@ -377,7 +378,7 @@ try {
     const u = uid();
     await q(`insert into auth.users (id, email) values ($1, 'pin-maria@teste.invalid')`, [u]);
     await q(`select pin_link_user($1, 'pin-maria@teste.invalid')`, [p.person_id]);
-    verifica((await q('select count(*)::int as n from members where person_id = $1 and user_id = $2', [p.person_id, u])).rows[0].n === 1, '[contas] a primeira entrada usa a conta que já existe');
+    verifica((await q('select count(*)::int as n from members where person_id = $1 and pin_user_id = $2', [p.person_id, u])).rows[0].n === 1, '[contas] a primeira entrada usa a conta que já existe');
     await q('set local role authenticated');
     verifica((await tenta(`select set_account_active('${nova.linhas[0]?.id}', false)`)).ok, '[contas] o administrador desativa');
     await q('reset role');
@@ -394,6 +395,101 @@ try {
   await q('update people set active = false where id = $1', [pessoaPin]);
   await como('pin', async () => verifica((await tenta('select my_access() as a')).linhas[0].a.length === 0, '[pin] quem sai da equipa perde o acesso'));
   verifica((await pin('jose', '482915', 'ip2')).status === 'wrong', '[pin] …e o PIN deixa de abrir');
+
+  // ============================================================ funções e acessos
+  const papelId = async (k) => (await q('select id from roles where company_id = $1 and key = $2', [E.A, k])).rows[0].id;
+  const [rOwner, rManager, rStaff] = [await papelId('owner'), await papelId('manager'), await papelId('staff')];
+  const novo = async (nome, role, lojas) => {
+    U[nome] = uid();
+    await q('insert into auth.users (id, email) values ($1, $2)', [U[nome], nome + '@teste.invalid']);
+    return (await q(`insert into members (company_id, user_id, name, role, role_id, all_stores) values ($1, $2, $3, 'member', $4, $5) returning id`, [E.A, U[nome], nome, role, lojas])).rows[0].id;
+  };
+  const loja2 = uid();
+  await q(`insert into stores (id, company_id, code, name) values ($1, $2, 'ta2', 'Loja A2')`, [loja2, E.A]);
+  const caixa2 = uid();
+  await q(`insert into cash_transactions (id, company_id, store_id, type, amount_cents) values ($1, $2, $3, 'in', 100)`, [caixa2, E.A, loja2]);
+  const mAlvo = await novo('alvo', rStaff, false);
+  const mDono = await idDe('donoA');
+  const mChefe = await novo('chefe', rManager, false);
+  await q(`insert into permissions (company_id, member_id, area, level) values ($1, $2, 'people', 'write')`, [E.A, mChefe]);
+  await q(`insert into member_stores (company_id, member_id, store_id) values ($1, $2, $3)`, [E.A, mChefe, L.A]);
+  const grava = (m, r, exc = {}, todas = false, lojas = []) => tenta('select save_access($1, $2, $3, $4, $5::uuid[])', [m, r, JSON.stringify(exc), todas, '{' + lojas.join(',') + '}']);
+  const funcao = (id, nome, niveis) => tenta('select save_role($1, $2, $3, $4) as id', [E.A, id, nome, JSON.stringify(niveis)]);
+
+  for (const papel of ['anon', 'staffA', 'alvo', 'adminB', 'semEmpresa', 'pin']) await como(papel, async () => {
+    verifica(!(await tenta(`select access_overview('${E.A}')`)).ok, `[acessos] ${papel} não vê os acessos da A`);
+    verifica(!(await funcao(null, 'Intrusa', { cash: 'read' })).ok, `[acessos] ${papel} não cria funções na A`);
+    verifica(!(await grava(mAlvo, rOwner, {}, true)).ok, `[acessos] ${papel} não dá acessos na A`);
+    verifica(!(await tenta(`select set_admin('${mAlvo}', true, true)`)).ok, `[acessos] ${papel} não faz administradores`);
+    verifica(!(await tenta(`select archive_role('${rOwner}')`)).ok, `[acessos] ${papel} não arquiva funções`);
+  });
+  await como('adminA', async () => {
+    const v = (await tenta(`select access_overview('${E.A}') as v`)).linhas[0]?.v;
+    verifica(v?.roles.length >= 3 && v.members.some((x) => x.id === mAlvo) && v.can_grant_admin && v.stores.length === 2, '[acessos] o administrador vê tudo');
+    const f = await funcao(null, 'Staff de sala', { cash: 'write', store: 'read' });
+    verifica(f.ok, '[acessos] o administrador cria uma função');
+    verifica(!(await funcao(null, 'staff DE sala', {})).ok, '[acessos] não há duas funções com o mesmo nome');
+    verifica(!(await funcao(null, 'X', { personal: 'read' })).ok && !(await funcao(null, 'X', { cash: 'tudo' })).ok, '[acessos] área ou nível inventados são recusados');
+    verifica((await grava(mAlvo, f.linhas[0].id, { stock: 'read', cash: 'write' }, false, [L.A])).ok, '[acessos] …dá-a a uma pessoa, com uma exceção e uma loja');
+    const alvo = (await tenta(`select access_overview('${E.A}') as v`)).linhas[0].v.members.find((x) => x.id === mAlvo);
+    verifica(JSON.stringify(alvo.exceptions) === '{"stock":"read"}' && alvo.stores[0] === L.A && !alvo.all_stores, '[acessos] só fica como exceção o que é diferente da função');
+    verifica(!(await tenta(`select archive_role('${f.linhas[0].id}')`)).ok, '[acessos] uma função em uso não se arquiva');
+    verifica(!(await grava(mAdmin, rStaff)).ok, '[acessos] ninguém muda os seus próprios acessos');
+    verifica(!(await grava(mAlvo, rStaff, {}, false, [L.B])).ok, '[acessos] não se dá uma loja de outra empresa');
+    await q('reset role');
+    await q(`select set_config('request.jwt.claim.sub', $1, true)`, [U.alvo]);
+    await q('set local role authenticated');
+    verifica((await tenta('select id from cash_transactions where id = $1', [semeado.A.cash_transactions])).linhas.length === 1, '[lojas] vê a caixa da sua loja');
+    verifica((await tenta('select id from cash_transactions where id = $1', [caixa2])).linhas.length === 0, '[lojas] NÃO vê a caixa da outra loja');
+    verifica(!(await tenta(`insert into cash_transactions (company_id, store_id, type, amount_cents) values ($1, $2, 'in', 1)`, [E.A, loja2])).ok, '[lojas] NÃO grava na outra loja');
+    verifica((await tenta(`insert into cash_transactions (company_id, store_id, type, amount_cents) values ($1, $2, 'in', 1)`, [E.A, L.A])).ok, '[lojas] grava na sua');
+    const a = (await tenta('select my_access() as a')).linhas[0].a[0].areas;
+    verifica(a.stock === 'read' && a.cash === 'write' && a.product === '', '[acessos] função e exceções valem logo');
+    await q('reset role');
+    await q(`select set_config('request.jwt.claim.sub', $1, true)`, [U.adminA]);
+    await q('set local role authenticated');
+    await funcao(f.linhas[0].id, 'Staff de sala', { store: 'read' });
+await q('reset role');
+    verifica((await q(`select gioco.member_level($1, 'cash') as n`, [mAlvo])).rows[0].n === '', '[acessos] mudar a função muda para todos os que a têm');
+  });
+  await como('alvo', async () => verifica((await tenta('select id from cash_transactions')).linhas.length === 0, '[lojas] sem loja atribuída não vê nenhuma'));
+  await como('adminA', async () => verifica((await tenta('select id from cash_transactions where id = $1', [caixa2])).linhas.length === 1, '[lojas] o administrador vê todas'));
+  // quem gere pessoas sem ser administrador: só dá o que tem
+  await como('chefe', async () => {
+    verifica((await grava(mAlvo, rStaff, {}, false, [L.A])).ok, '[acessos] o chefe dá uma função que cabe na dele');
+    verifica(!(await grava(mAlvo, rOwner, {}, false, [L.A])).ok, '[acessos] …mas não uma maior do que a dele');
+    verifica(!(await grava(mAlvo, rStaff, { banking: 'read' }, false, [L.A])).ok, '[acessos] …nem uma exceção que ele não tem');
+    verifica(!(await grava(mAlvo, rStaff, {}, true)).ok && !(await grava(mAlvo, rStaff, {}, false, [loja2])).ok, '[acessos] …nem uma loja que não é a dele');
+    verifica(!(await grava(mChefe, rStaff)).ok, '[acessos] …nem muda os seus');
+    verifica(!(await grava(mAdmin, rStaff)).ok, '[acessos] …nem mexe no administrador');
+    verifica(!(await grava(mDono, rStaff)).ok, '[acessos] …nem em quem tem mais do que ele');
+    verifica(!(await funcao(rOwner, 'Owner', {})).ok, '[acessos] …nem edita uma função maior do que a dele');
+    verifica(!(await funcao(rManager, 'Manager', {})).ok, '[acessos] …nem a sua própria função');
+    verifica(!(await funcao(null, 'Nova', { banking: 'read' })).ok && (await funcao(null, 'Nova', { cash: 'write' })).ok, '[acessos] …e só cria funções até ao que tem');
+    verifica(!(await tenta(`select set_admin('${mAlvo}', true, false)`)).ok, '[acessos] …nem faz administradores');
+    verifica(!(await tenta(`select create_staff_account('${E.A}', null, 'Outro Nome', null, '593826')`)).ok, '[acessos] …nem usa as funções só do administrador');
+  });
+  await como('adminA', async () => {
+    verifica((await tenta(`select set_admin('${mAlvo}', true, false)`)).ok, '[acessos] um administrador com esse direito faz outro');
+    verifica(!(await tenta(`select set_admin('${mAdmin}', false, false)`)).ok, '[acessos] …mas não se tira a si próprio');
+    verifica(!(await tenta(`select set_admin('${mPin}', true, false)`)).ok, '[acessos] quem só tem PIN não pode ser administrador');
+    await q('reset role');
+    await q(`select set_config('request.jwt.claim.sub', $1, true)`, [U.alvo]);
+    await q('set local role authenticated');
+    verifica((await tenta('select id from personal_todos')).linhas.length === 0 && (await tenta('select id from bank_transactions')).linhas.length > 0, '[acessos] outro administrador tem tudo menos as páginas pessoais');
+    verifica((await tenta(`select id from audit_log where table_name like 'personal%'`)).linhas.length === 0, '[acessos] …nem as vê no registo de alterações');
+    verifica(!(await tenta(`select set_admin('${mChefe}', true, false)`)).ok, '[acessos] um administrador sem esse direito não faz outros');
+  });
+  // PIN de alguém com tudo: nunca chega às áreas sensíveis
+  U.pinAdmin = uid();
+  await q(`insert into auth.users (id, email) values ($1, 'pin-admin@teste.invalid')`, [U.pinAdmin]);
+  await q('update members set pin_user_id = $1 where id = $2', [U.pinAdmin, mAdmin]);
+  await como('pinAdmin', async () => {
+    const a = (await tenta('select my_access() as a')).linhas[0].a[0];
+    verifica(!a.is_admin && ['banking', 'costs', 'team_sensitive', 'people', 'system', 'personal'].every((x) => a.areas[x] === '') && a.areas.settings === 'read' && a.areas.cash === 'write', '[pin] entrar com PIN nunca abre áreas sensíveis, nem ao administrador');
+    verifica((await tenta('select id from bank_transactions')).linhas.length === 0, '[pin] …nem lendo a base de dados directamente');
+    verifica(!(await tenta(`select admin_accounts('${E.A}')`)).ok && !(await grava(mAlvo, rStaff)).ok, '[pin] …nem gere pessoas');
+  });
 
   // ============================================================ línguas
   await como('donoA', async () => {

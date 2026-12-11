@@ -30,6 +30,14 @@ const jwt = `${b64({ alg: "HS256" })}.${b64({ sub: "u1", exp, role: "authenticat
 const user = { id: "u1", aud: "authenticated", email: "a@b.pt" }
 // jsdom lacks these; the Radix select asks for them.
 Element.prototype.scrollIntoView = () => {}
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+)
 Element.prototype.hasPointerCapture = () => false
 let role = "manager"
 let pinAnswer: [number, object] = [
@@ -47,7 +55,9 @@ const account = (o: object) => ({
   member_id: "m0",
   name: "x",
   job_title: null,
-  role: "staff",
+  is_admin: false,
+  role_name: "Staff",
+  by_email: false,
   email: null,
   active: true,
   is_me: false,
@@ -56,21 +66,73 @@ const account = (o: object) => ({
   ...o,
 })
 const accounts = [
-  account({ name: "Ana", role: "admin", is_me: true, person_id: "p9" }),
+  account({ name: "Ana", is_admin: true, is_me: true, person_id: "p9" }),
   account({ name: "Bishnu", person_id: "p1", member_id: "m1" }),
   account({ name: "Rui", person_id: "p2", member_id: "m2", active: false }),
   account({
     name: "Zé",
     person_id: "p3",
     member_id: null,
-    role: null,
+    role_name: null,
     active: null,
   }),
 ]
+const overview = {
+  areas: ["sales", "cash", "banking", "people"],
+  pin_limits: { sales: "write", cash: "write", banking: "", people: "" },
+  can_grant_admin: true,
+  stores: [
+    { id: "s1", name: "Loja Um" },
+    { id: "s2", name: "Loja Dois" },
+  ],
+  roles: [
+    {
+      id: "r1",
+      name: "Sala",
+      people: 2,
+      levels: { cash: "read", sales: "read" },
+    },
+    { id: "r2", name: "Livre", people: 0, levels: {} },
+  ],
+  members: [
+    {
+      id: "m9",
+      name: "Ana",
+      role_id: null,
+      is_admin: true,
+      can_grant_admin: true,
+      active: true,
+      is_me: true,
+      only_pin: false,
+      all_stores: true,
+      stores: [],
+      exceptions: {},
+    },
+    {
+      id: "m1",
+      name: "Bishnu",
+      role_id: "r1",
+      is_admin: false,
+      can_grant_admin: false,
+      active: true,
+      is_me: false,
+      only_pin: true,
+      all_stores: false,
+      stores: ["s1"],
+      exceptions: { sales: "" },
+    },
+  ],
+}
 const areas = () =>
   role === "staff"
     ? { suppliers: "read", team: "read" }
-    : { suppliers: "write", settings: role === "admin" ? "write" : "read" }
+    : {
+        suppliers: "write",
+        settings: role === "admin" ? "write" : "read",
+        people: role === "admin" ? "write" : "",
+        cash: "write",
+        sales: "read",
+      }
 
 beforeEach(() => {
   calls = []
@@ -121,7 +183,8 @@ beforeEach(() => {
             company_language: companyLanguage,
             language: myLanguage,
             name: "Ana",
-            role,
+            is_admin: role === "admin",
+            role_name: role,
             areas: areas(),
           },
         ])
@@ -138,6 +201,9 @@ beforeEach(() => {
         return body.includes("Repetida")
           ? json(400, { message: "name_taken", code: "P0001" })
           : json(200, "m9")
+      if (url.includes("/rpc/access_overview")) return json(200, overview)
+      if (/rpc\/(save_access|save_role|archive_role)/.test(url))
+        return json(204, null)
       if (/rpc\/set_(store_pin|account_active)/.test(url))
         return json(204, null)
       if (url.includes("/rest/v1/suppliers"))
@@ -464,6 +530,101 @@ test("os endereços antigos continuam a abrir", async () => {
   render(<App />)
   await screen.findByRole("heading", { name: "Entrar" })
   expect(location.pathname).toBe("/app/sign-in")
+})
+
+async function openPage(link: string, heading: string) {
+  role = "admin"
+  await signInByEmail()
+  await userEvent.click(await screen.findByRole("link", { name: link }))
+  await screen.findByRole("heading", { name: heading })
+}
+const boxOf = (name: string) =>
+  screen.getByRole("checkbox", { name }) as HTMLButtonElement
+
+test("acessos: grelha, exceções, PIN e a minha linha fechada", async () => {
+  await openPage("Acessos", "Acessos")
+  await screen.findByRole("checkbox", { name: "Bishnu · Caixa · Ver" })
+  expect(boxOf("Bishnu · Caixa · Ver").dataset.state).toBe("checked")
+  expect(boxOf("Bishnu · Vendas · Ver").dataset.state).toBe("unchecked") // exception
+  expect(boxOf("Bishnu · Vendas · Editar").disabled).toBe(true) // I only view sales
+  expect(boxOf("Bishnu · Banco · Ver").disabled).toBe(true) // only PIN
+  expect(boxOf("Ana · Caixa · Editar").disabled).toBe(true) // mine
+  await userEvent.click(boxOf("Bishnu · Caixa · Editar"))
+  await waitFor(() => expect(sent("save_access")).toHaveLength(1))
+  expect(sent("save_access")[0]).toEqual({
+    p_member: "m1",
+    p_role: "r1",
+    p_exceptions: { sales: "", cash: "write" },
+    p_all_stores: false,
+    p_stores: ["s1"],
+  })
+  await userEvent.click(
+    await screen.findByRole("button", {
+      name: "Repor o da função: Bishnu, Vendas",
+    })
+  )
+  await waitFor(() => expect(sent("save_access")).toHaveLength(2))
+  expect(sent("save_access")[1].p_exceptions).toEqual({})
+})
+
+test("acessos: mudar a função e as lojas", async () => {
+  await openPage("Acessos", "Acessos")
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Editar os acessos de Bishnu" })
+  )
+  expect(screen.queryByRole("checkbox", { name: /Administrador/ })).toBeNull() // only PIN
+  await userEvent.click(screen.getByRole("combobox", { name: "Função" }))
+  await userEvent.click(await screen.findByRole("option", { name: "Livre" }))
+  await userEvent.click(screen.getByRole("checkbox", { name: "Loja Dois" }))
+  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
+  await waitFor(() => expect(sent("save_access")).toHaveLength(1))
+  expect(sent("save_access")[0]).toMatchObject({
+    p_role: "r2",
+    p_stores: ["s1", "s2"],
+    p_exceptions: { sales: "" },
+  })
+})
+
+test("funções: criar, duplicar; editar marca também ver", async () => {
+  await openPage("Funções", "Funções")
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Ações para Sala" })
+  )
+  await userEvent.click(
+    await screen.findByRole("menuitem", { name: "Duplicar" })
+  )
+  expect(
+    ((await screen.findByLabelText("Função")) as HTMLInputElement).value
+  ).toBe("Cópia de Sala")
+  await userEvent.click(screen.getByRole("checkbox", { name: "Vendas · Ver" }))
+  await userEvent.click(
+    screen.getByRole("checkbox", { name: "Criar e gerir pessoas · Editar" })
+  )
+  expect(
+    screen.getByRole("checkbox", { name: "Criar e gerir pessoas · Ver" })
+      .dataset.state
+  ).toBe("checked")
+  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
+  await screen.findByText("Função Cópia de Sala guardada.")
+  expect(sent("save_role")).toEqual([
+    {
+      p_company: "c1",
+      p_role: null,
+      p_name: "Cópia de Sala",
+      p_levels: { cash: "read", sales: "", people: "write" },
+    },
+  ])
+})
+
+test("quem não gere pessoas não abre as funções nem os acessos", async () => {
+  await signInByEmail()
+  await screen.findByText("Makro")
+  expect(screen.queryByRole("link", { name: "Acessos" })).toBeNull()
+  cleanup()
+  history.replaceState(null, "", "/app/access")
+  render(<App />)
+  await screen.findByText("Makro")
+  expect(location.pathname).toBe("/app/contacts")
 })
 
 test("link do email só se gasta quando a pessoa carrega no botão", async () => {

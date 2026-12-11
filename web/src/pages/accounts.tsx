@@ -1,7 +1,7 @@
 import { MoreHorizontal, Plus } from "lucide-react"
 import { useCallback, useState } from "react"
 
-import { useAccess, type Access } from "@/app/access"
+import { useAccess } from "@/app/access"
 import { LoadFailed, Loading } from "@/components/status"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -53,7 +53,9 @@ type Account = {
   member_id: string | null
   name: string
   job_title: string | null
-  role: Access["role"] | null
+  is_admin: boolean | null
+  role_name: string | null
+  by_email: boolean
   email: string | null
   active: boolean | null
   is_me: boolean
@@ -236,18 +238,24 @@ function AccountRow({
         {a.is_me && <Badge variant="outline">{t("accounts.you")}</Badge>}
       </TableCell>
       <TableCell>{a.job_title || nothing}</TableCell>
-      <TableCell>{a.role ? t(`role.${a.role}`) : nothing}</TableCell>
       <TableCell>
-        {!a.role
-          ? nothing
-          : a.role !== "staff"
-            ? (a.email ?? t("signIn.tabEmail"))
-            : t(a.has_pin ? "accounts.pin" : "accounts.noPin")}
+        {a.is_admin ? t("role.admin") : (a.role_name ?? nothing)}
+      </TableCell>
+      <TableCell>
+        {a.member_id
+          ? [
+              a.by_email && (a.email ?? t("signIn.tabEmail")),
+              (a.has_pin || !a.by_email) &&
+                t(a.has_pin ? "accounts.pin" : "accounts.noPin"),
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : nothing}
       </TableCell>
       <TableCell>
         {a.last_sign_in_at
           ? when(a.last_sign_in_at)
-          : a.role
+          : a.member_id
             ? t("accounts.never")
             : nothing}
       </TableCell>
@@ -286,7 +294,7 @@ function AccountRow({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                {a.role === "staff" && status === "active" && (
+                {a.person_id && status === "active" && (
                   <DropdownMenuItem
                     onSelect={() => open({ what: "pin", account: a })}
                   >

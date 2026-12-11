@@ -2023,6 +2023,10 @@ Publicado em `backhouse-os.pages.dev/app/` (a Cloudflare corre `scripts/monta-si
   `config/old-routes.json` (só `palavra-passe` fica, por estar registada no Supabase).
 - **Página de administrador**: estrutura do Shadcn Admin (menu ao lado), só para o papel `admin`; as funções da base
   de dados confirmam-no com `gioco.must_be_admin()`. Uma conta é uma linha de `members`; desativar é `active=false`.
+- **Funções e acessos**: `roles` + `permissions` (nível por área, da função ou exceção da pessoa) + `member_stores`.
+  `members.role` é só `admin`|`member`; a função está em `role_id`. Só se gravam por `save_role`, `save_access`,
+  `set_admin`, `archive_role` (ninguém dá o que não tem). Quem entra com PIN tem uma conta própria (`pin_user_id`) e
+  `gioco.pin_limit()` corta-lhe as áreas sensíveis. Tabelas com `store_id` só mostram as lojas da pessoa (`own_stores`).
 - **Página nova**: componente em `web/src/pages/`, rota em `web/src/app/app.tsx` e endereço em
   `web/src/config/routes.json` (a Cloudflare serve um ficheiro por endereço).
 - **Entrada**: email + palavra-passe (Supabase Auth; só por convite) para dono e gerentes; nome + PIN para o staff.

@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState } from "react"
 import { setLanguage, takePicked } from "@/i18n"
 import { supabase } from "@/lib/supabase"
 
-type Level = "" | "read" | "write"
+export type Level = "" | "read" | "write"
 export type Branding = {
   logo_url?: string
   accent?: string
@@ -16,7 +16,8 @@ export type Access = {
   company_language: string
   language: string | null
   name: string
-  role: "admin" | "owner" | "manager" | "staff"
+  is_admin: boolean
+  role_name: string | null
   areas: Record<string, Level>
 }
 
