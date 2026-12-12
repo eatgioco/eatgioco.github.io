@@ -132,4 +132,45 @@ Quase tudo. Diferenças:
 
 ## Confirmação
 
-Por confirmar depois das correções.
+Verificado contra o commit `157ab03` (12/12/2026), só a ler. `npx vitest run src/areas/contacts src/app/pieces.test.ts`
+(19 testes, passam) e `npx tsc -b` (sem erros).
+
+1. **Fica para o Manel.** A base de dados não mudou: só os administradores veem dados. Mas o inventário passou a dizê-lo
+   (`docs/inventory.md:97`, «à espera: decisão de quem vê/edita»). Falta uma coisa: a linha do menu
+   (`docs/inventory.md:23`) ainda diz «Todos veem». Deve dizer o mesmo que a linha 97.
+2. **Corrigido.** A leitura esconde os contactos com `arquivado` (`web/src/lib/contacts.ts:99`, com `true` ou `"true"`).
+   Há um teste que confirma que nunca aparecem. A cópia (`copia-firebase.mjs`) não mudou. Isto chega, porque a página
+   filtra ao ler.
+3. **Fica para o Manel.** A função continua fora, mas agora está escrita no inventário (`docs/inventory.md:98`, «à espera»),
+   como a regra pede. Resolvido do lado do inventário.
+4. **Fica para o Manel.** A base de dados não mudou. Ver o relatório privado. Tem de ficar resolvido antes de a área
+   abrir a quem não é administrador.
+5. **Fica para o Manel.** Faz parte da decisão sobre quem edita contactos (`docs/inventory.md:92`, `:106`, «à espera»).
+   Ver o relatório privado.
+6. **Corrigido.** Agora há uma só peça de pesquisa, `components/search.tsx`, usada em Contacts e em People. O teste
+   `pieces.test.ts` («uma só peça de pesquisa») impede que apareça uma segunda.
+7. **Corrigido.** «Edit» e «Archive» estão no ⋯ (`components/actions-button.tsx`), no fim do cartão
+   (`contact-card.tsx:91-108`).
+8. **Não corrigido.** A exceção do `ui/card` continua em `pieces.test.ts:43-44` e não há decisão do Manel escrita sobre ela.
+   Isto é aspeto, por isso pela regra de 12/12 não se pergunta. Mesmo assim, a exceção devia ficar registada em
+   `docs/decisoes-administrador.md`.
+9. **Já não é um problema.** A regra do CLAUDE.md mudou: as bases sem peça comum usam-se diretamente.
+   `ui/input`, `ui/checkbox`, `ui/field` e `ui/badge` não têm peça comum, por isso podem ser usadas assim.
+10. **Corrigido.** `normalize` passou para `web/src/lib/text.ts`, e as duas áreas importam-na de lá.
+11. **Corrigido.** O rótulo diz agora só «Private» (`contacts.private`).
+12. **Corrigido.** O campo só aceita números inteiros: os outros caracteres são tirados e há a mensagem
+    `contacts.invalidOrder`. Uma emergência nova já vem com o número seguinte (`nextOrder`).
+13. **Corrigido.** A confirmação de arquivar espera pela resposta da base de dados. Se esta recusar, a recusa aparece
+    na mesma janela (`contacts.tsx:59-67`, `archiveContact`). Há um teste para isto.
+14. **Corrigido.** Todos os campos têm `maxLength` (`contact-dialog.tsx`, `MAX`) e a ordenação usa `locale()`.
+15. **Corrigido.** A nota de `docs/decisoes-administrador.md:21` foi atualizada (ronda 6). Ficou uma ponta pequena: a linha
+    153 do mesmo ficheiro ainda fala de «confirmação com janela do browser nos Contactos», e isso já não existe.
+16. **Corrigido.** Há 4 testes novos: privados só para quem edita e arquivados nunca; sem permissão (sem privados, sem
+    criar, sem ⋯); arquivar com confirmação; recusa da base de dados mostrada.
+
+Reparo novo, pequeno: a janela das emergências passou a deixar editar o WhatsApp e o Email. Isto fecha a diferença
+apontada na secção do inventário. O inventário (`:110`) já o diz.
+
+**Conclusão:** do lado do código, a área está limpa. Continuam abertos os achados 1, 3, 4 e 5 (decisões do Manel sobre
+quem vê e quem edita, e sobre os campos dos fornecedores) e o 8 (exceção sem decisão escrita). Há ainda duas linhas de
+documentação por acertar (`inventory.md:23`, `decisoes-administrador.md:153`).

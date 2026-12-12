@@ -20,7 +20,7 @@ Endereço: todas as páginas depois de entrar (`/app/...`) · Quem vê: quem tem
 |---|---|---|---|---|
 | Logótipo ou nome da empresa | cabeçalho | topo do menu lateral | Mostra o logótipo da empresa; se não houver, o nome | feito |
 | General [Geral] | grupo do menu | menu lateral | Título do grupo | feito |
-| Contacts [Contactos] | entrada do menu | grupo General | Abre a página Contacts. Todos veem | feito |
+| Contacts [Contactos] | entrada do menu | grupo General | Abre a página Contacts. Aparece no menu a todos; os dados, por agora, só a administradores (ver «Quem vê os contactos») | feito |
 | Administrator [Administrador] | grupo do menu | menu lateral | Título do grupo; só aparece se houver pelo menos uma entrada visível | feito |
 | Organization [Organização] | entrada do menu | grupo Administrator | Abre a lista de pessoas. Só para quem pode ver outras pessoas. Fica marcada também nas páginas Person, Roles, Role e History | feito |
 | Custom fields [Campos personalizados] | entrada do menu | grupo Administrator | Abre os campos personalizados. Só administradores | feito |
@@ -274,7 +274,7 @@ Endereço: `/app/role?id=…&tab=…` · Quem vê: só administradores · Fichei
 | Organization | link | cabeçalho «Organization › nome ⌄» | Volta à lista de funções | feito |
 | nome ⌄ | menu | cabeçalho | Lista das funções para saltar para outra | feito |
 | Employees [Pessoas] | separador | separadores | Pessoas com esta função (colunas Employee [Pessoa] e Access status, como na lista de pessoas; o nome abre a pessoa) | feito |
-| Add employees [Juntar pessoas] | botão + janela | separador Employees, barra de cima à direita | Janela com pesquisa (lupa, a peça única), filtro de função («Any role»), Select all [Escolher todas], lista com caixas, Cancel e Add (n) [Juntar (n)]. Só aparece se houver pessoas que possam entrar nesta função | feito |
+| Add employees [Juntar pessoas] | botão + janela | separador Employees, barra de cima à direita | Janela com pesquisa (lupa, a peça única), filtro de função («Any role») dentro do botão de filtro (peça única), Select all [Escolher todas], lista com caixas, Cancel e Add (n) [Juntar (n)]. Só aparece se houver pessoas que possam entrar nesta função | feito |
 | ⋯ · Change role [Mudar a função] | menu + janela | cada linha de Employees | Janela com a lista de funções, Cancel, Save — o mesmo nome e a mesma janela da lista de pessoas. Nunca na própria pessoa | feito |
 | Permissions | separador | separadores | Lista de permissões por tema, com interruptor, «for whom» e «Sensitive». Na função Administrator fica só de leitura | feito |
 | Save | botão | separador Permissions | Grava (pode pedir «Confirm the changes»). Não aparece na função Administrator; inativo sem mudanças | feito |

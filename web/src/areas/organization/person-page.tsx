@@ -456,7 +456,7 @@ function Items({ p, reload }: { p: PersonPageData; reload: () => void }) {
     <>
       <TabHeader>
         {p.can.items && (
-          <Button variant="outline" onClick={() => setAdding(true)}>
+          <Button onClick={() => setAdding(true)}>
             <Plus />
             {t("add.addItem")}
           </Button>
@@ -605,7 +605,7 @@ function Notes({ p, reload }: { p: PersonPageData; reload: () => void }) {
   return (
     <>
       <TabHeader>
-        <Button variant="outline" onClick={() => setWriting(true)}>
+        <Button onClick={() => setWriting(true)}>
           <Plus />
           {t("notes.add")}
         </Button>

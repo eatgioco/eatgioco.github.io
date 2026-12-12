@@ -5,6 +5,7 @@ import { Link, Navigate, useSearchParams } from "react-router"
 import { useAccess } from "@/app/access"
 import { useAccessChange } from "@/areas/organization/access-change"
 import { PageHeader } from "@/components/page-header"
+import { FilterButton } from "@/components/filter-button"
 import { Search } from "@/components/search"
 import { MoveDialog } from "@/areas/organization/move-dialog"
 import { PermissionList } from "@/areas/organization/permission-list"
@@ -312,21 +313,23 @@ function AddDialog({
             onChange={setSearch}
             label={t("people.search")}
           />
-          <Select value={from} onValueChange={setFrom}>
-            <SelectTrigger aria-label={t("person.role")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="any">{t("people.anyRole")}</SelectItem>
-              {roles
-                .filter((r) => r.id !== role.id)
-                .map((r) => (
-                  <SelectItem key={r.id} value={r.id}>
-                    {r.name}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
+          <FilterButton count={from === "any" ? 0 : 1}>
+            <Select value={from} onValueChange={setFrom}>
+              <SelectTrigger aria-label={t("person.role")}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="any">{t("people.anyRole")}</SelectItem>
+                {roles
+                  .filter((r) => r.id !== role.id)
+                  .map((r) => (
+                    <SelectItem key={r.id} value={r.id}>
+                      {r.name}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+          </FilterButton>
         </div>
         {shown.length > 0 && (
           <Check

@@ -160,4 +160,41 @@ Quase tudo. Diferenças:
 
 ## Confirmação
 
-Por confirmar depois das correções.
+Confirmado pelo mesmo revisor contra o commit `157ab03` e a migração `20261221090000_review_fixes.sql`.
+Verificações corridas outra vez em `web/`: `npx tsc -b` sem erros, `npx knip` sem nada, `npx vitest run`
+com 7 ficheiros e 61 testes, todos a passar.
+
+1. **Corrigido.** Só um administrador muda o email de outra pessoa, tanto na página (`person_can`) como
+   na própria `gioco.change_email` (`must_be_admin`). A mudança fica no histórico como «Email changed»,
+   e o histórico mostra-a e deixa filtrá-la. O detalhe está no relatório privado.
+2. **Corrigido.** «Email invitation» aparece inativo e a escolha por omissão passou a ser o link
+   (`add-person.tsx`). O inventário diz `à espera: caixa os@eatgioco.com`.
+3. **Fica para o Manel.** O convite continua no ⋯ e no menu em lote. O inventário marca as três linhas
+   `à espera: o Manel decide…`. O texto da Ronda 3 em `decisoes-administrador.md` continua por acertar
+   com a decisão que ele tomar.
+4. **Corrigido.** `invalid_field` e `needs_field` levam ao passo dos campos personalizados.
+5. **Corrigido.** O «Choice» deixou de ser uma peça própria: usa o RadioGroup do shadcn/ui tal como vem.
+   É só um invólucro do Add person, por isso pode ficar na pasta da área.
+6. **Corrigido.** A janela pequena tem agora altura fixa (`window.tsx`).
+7. **Corrigido.** Sair da edição em tabela com alterações por gravar pergunta primeiro numa janela do
+   OS, tanto pelo «Cancel» como pelo «Organization».
+8. **Corrigido.** `try/finally` em `confirm.tsx`; um erro passa a mostrar «error.save».
+9. **Corrigido.** A base recusa datas no futuro (com um dia de margem) e a devolução antes da entrega.
+   O ecrã mostra o erro `items.invalid`.
+10. **Corrigido em parte.** O `pg_temp` está agora em todas as funções security definer. A semente do
+    dono da plataforma ficou como estava: já foi aplicada e o dono é o Manel. Só volta a importar numa
+    base nova, e fica para o Manel decidir.
+11. **Corrigido.** «Copy from another person» deixa de fora as pessoas desativadas.
+12. **Fica para o Manel.** Está escrito no inventário: «Tirar um campo · à espera: o Manel decide».
+13. **Corrigido.** «Change password» e «Change PIN» têm o rodapé Cancel + Save, e a janela do PIN novo
+    tem botão de fechar (`person-page.tsx`, `password-form.tsx`).
+14. **Corrigido.** No convite, «Back» fica à esquerda e o botão final à direita, no mesmo rodapé.
+    «Next» fica sozinho à esquerda no primeiro passo.
+15. **Corrigido.** O «Save» das notas fica inativo enquanto grava.
+16. **Corrigido.** O exemplo saiu do campo «Item» e a chave `add.itemExamples` já não existe.
+17. **Corrigido.** As ações em lote deixam de fora a própria pessoa, os administradores e os externos.
+    As escolhidas que ficam de fora não são contadas no ecrã, mas a base continua a recusar o resto.
+
+Diferenças do inventário apontadas acima: as de 3, 12, 16 e do «Copy from another person» estão
+acertadas. O ramo «Auditor» do mapa entrou nos commits anteriores (`67be0d8`, `7ca3435`), que esta
+revisão não cobriu.
