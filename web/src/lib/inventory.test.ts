@@ -33,6 +33,24 @@ describe("inventory → map", () => {
     expect(map.tree.state).toBe("loose")
   })
 
+  it("the auditor's open corrections show in red at the top of the map", () => {
+    const map = buildMap(
+      `## Área: A\n### P\n| Back | botão | topo | x | feito |\n`,
+      "t",
+      "OS",
+      `| O quê | Onde | Regra |\n|---|---|---|\n| Botão duplicado | pages/x.tsx | opções repetidas |\n`
+    )
+    expect(map.tree.children[0]).toMatchObject({
+      name: "Auditor",
+      state: "loose",
+      children: [
+        { name: "Botão duplicado", reason: "pages/x.tsx · opções repetidas" },
+      ],
+    })
+    expect(map.count.loose).toBe(1)
+    expect(map.tree.state).toBe("loose")
+  })
+
   it("a line without a state stops the publication", () => {
     expect(() =>
       buildMap(

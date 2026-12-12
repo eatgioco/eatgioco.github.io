@@ -48,6 +48,14 @@ Cada decisão nova do Manel entra aqui numa linha.
   4. Zero peças duplicadas: `pieces.test.ts` confirma que cada peça comum é a única a usar a sua base e que todas as peças comuns são usadas.
   5. Cada área tem os seus testes: `areas/<área>/<área>.test.tsx`.
 - Revisão independente com rasto (12/12/2026): para fechar uma área, um agente novo (que não escreveu o código) lê o código e o ecrã contra o CLAUDE.md e o inventário, confirma que o inventário corresponde ao código, e escreve `docs/reviews/<área>-<AAAA-MM-DD>.md`. Corrige-se o que ele encontrar e ele confirma no mesmo relatório.
+- Auditor independente automático (12/12/2026): depois de CADA publicação (push do ramo `supabase-migracao`) corre sozinho,
+  em segundo plano e sem bloquear o trabalho, um agente novo que só lê código e site e revê o OS INTEIRO contra este
+  ficheiro e o `docs/inventory.md` (homogeneidade, opções repetidas, pontas soltas, funções perdidas, código morto ou
+  duplicado, inventário igual ao código). Instruções: `scripts/auditor-prompt.md`; gatilho: `scripts/auditor-hook.sh`,
+  ligado em `.claude/settings.json` (local). Escreve `docs/audits/open.md` (uma linha por correção: o quê, onde, regra;
+  aparece a vermelho no mapa) e `docs/audits/<data-hora>.md`. Só o auditor mexe em `docs/audits/`: é ele que confirma e
+  tira o que ficou resolvido. No INÍCIO de cada trabalho novo corrige-se primeiro o que está em `docs/audits/open.md`.
+  O relatório final ao Manel leva uma linha: "Auditor: sem correções em aberto" ou quantas estão em aberto.
 
 # GIOCO OS — contexto para o Claude Code
 

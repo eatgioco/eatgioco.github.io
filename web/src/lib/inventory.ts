@@ -49,7 +49,32 @@ function branch(name: string, children: MapNode[]): MapNode {
   return { name, state, children }
 }
 
-export function buildMap(md: string, published: string, root: string): SiteMap {
+/** docs/audits/open.md: one row per open correction, «| O quê | Onde | Regra |». */
+function auditBranch(audits: string): MapNode | null {
+  const items: MapNode[] = []
+  for (const line of audits.split("\n")) {
+    if (!line.startsWith("| ") || line.startsWith("| O quê")) continue
+    const cells = line
+      .split("|")
+      .slice(1, -1)
+      .map((c) => c.trim())
+    if (cells.length !== 3 || /^-+$/.test(cells[0])) continue
+    items.push({
+      name: cells[0],
+      state: "loose",
+      reason: `${cells[1]} · ${cells[2]}`,
+      children: [],
+    })
+  }
+  return items.length ? branch("Auditor", items) : null
+}
+
+export function buildMap(
+  md: string,
+  published: string,
+  root: string,
+  audits = ""
+): SiteMap {
   type Row = {
     name: string
     type: string
@@ -99,9 +124,11 @@ export function buildMap(md: string, published: string, root: string): SiteMap {
     loose: 0,
     leaves: 0,
   }
-  const tree = branch(
-    root,
-    areas.map((a) =>
+  const audit = auditBranch(audits)
+  if (audit) count.loose += audit.children.length
+  const tree = branch(root, [
+    ...(audit ? [audit] : []),
+    ...areas.map((a) =>
       branch(
         a.name,
         a.pages.map((p) => {
@@ -158,8 +185,8 @@ export function buildMap(md: string, published: string, root: string): SiteMap {
           )
         })
       )
-    )
-  )
+    ),
+  ])
   return { published, count, tree }
 }
 
