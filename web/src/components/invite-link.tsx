@@ -7,7 +7,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/window"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { BASE_PATH } from "@/config/app"
@@ -31,10 +31,7 @@ export function InviteLinks({
 }) {
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        aria-describedby={undefined}
-        className="max-h-[85svh] overflow-y-auto"
-      >
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>
             {invites.length === 1

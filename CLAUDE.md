@@ -21,6 +21,13 @@ Cada decisão nova do Manel entra aqui numa linha.
 - Tipos de contrato: os três de origem e "+ Add contract type" no fim da própria lista (sem página própria). (11/12/2026)
 - O convite reenvia-se só na linha "Invitation" de "Login and security". (11/12/2026)
 - Permissões de uma pessoa: separador "Permissions" na página dela, igual ao dos Roles, com o que difere da função assinalado (modelo Toast e 7shifts). (11/12/2026)
+- Diferenças só de aspeto (ícones, tamanhos, contornos, textos de botões): não perguntar; usar o que vem por defeito no shadcn/ui, igual em todo o OS. Só perguntar quando a diferença muda o funcionamento. (12/12/2026)
+- Por agora tudo simples: opções repetidas, ou que só levam a um sítio já à vista, saem sem perguntar. Só perguntar quando tirar uma coisa elimina uma função real. (12/12/2026)
+- Páginas de entrada (Sign in, Password, Invitation) em cartão (`components/entry-card.tsx`). (12/12/2026)
+- Janelas: dois tamanhos fixos, pequeno e grande (`components/window.tsx`); confirmações sempre numa janela do OS (`components/confirm.tsx`), nunca na do browser. (12/12/2026)
+- Menu de ações: um só ícone (⋯) e uma só posição, no fim da linha (`components/actions-button.tsx`). Botão de gravar: sempre "Save". (12/12/2026)
+- Listas: sempre com caixa e contorno, na largura toda (`components/table.tsx`, `components/list.tsx`). (12/12/2026)
+- Páginas de detalhe: cabeçalho "[secção] › [nome ⌄]"; a secção volta à lista, o nome abre a lista para saltar; sem níveis intermédios. (12/12/2026)
 
 # GIOCO OS — contexto para o Claude Code
 

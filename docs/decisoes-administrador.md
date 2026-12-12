@@ -151,3 +151,10 @@ Peças já decididas (usar sempre estas):
 - Permissões de uma pessoa: separador "Permissions" na página dela, com a mesma lista dos Roles (`components/permission-list.tsx`), marcada com as da função; o que muda fica com "Different from role". Saiu "Exceptions" do ⋯. Referência: Toast e 7shifts.
 - Peças únicas: separadores sublinhados (`components/page-tabs.tsx`), cabeçalho com percurso (`components/page-header.tsx`), botões (`components/button.tsx`). Os Roles e o histórico passaram a usar o percurso "Organization › Roles › …". Testes em `web/src/app/pieces.test.ts`.
 - À espera do Manel (base por decidir): títulos dos cartões de entrada (Sign in, Password, Invitation); tamanhos das janelas; ícone do menu de ações (⋯ e ⋮); texto de gravar ("Save" e "Save changes"); caixas das listas; confirmação com janela do browser nos Contactos.
+
+## Ronda 4 (12/12/2026)
+- Diferenças só de aspeto: usa-se o que vem no shadcn/ui, igual em todo o OS, sem perguntar.
+- Opções repetidas saem sem perguntar; só se pergunta quando tirar elimina uma função real.
+- Peças únicas novas, cada uma com teste: cartão de entrada, janela (pequena e grande), confirmação do OS, botão do menu de ações (⋯), lista e tabela com caixa na largura toda, botão "Save".
+- Páginas de detalhe: "[secção] › [nome ⌄]"; nas funções "Organization › Supervisor ⌄".
+- Tirado por ser repetido: "Visibilidade" no menu da função; setas anterior/seguinte da pessoa (o nome ⌄ já salta); menu ⋯ da página da pessoa ("Mudar a função" = lápis da Função; "Enviar convite" = linha "Invitation").

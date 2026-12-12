@@ -69,7 +69,7 @@ export function PersonPermissions({
           })
         }
       >
-        {t(busy ? "common.saving" : "roles.save")}
+        {t(busy ? "common.saving" : "common.save")}
       </Button>
     </div>
   )

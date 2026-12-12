@@ -814,7 +814,7 @@ test("campos personalizados: criar e editar", async () => {
   expect(screen.queryByLabelText("Opções")).toBeNull()
   await pick("Tipo de campo", "Escolha única")
   await userEvent.type(screen.getByLabelText("Opções"), "40")
-  await userEvent.click(screen.getByRole("button", { name: "Criar campo" }))
+  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
   await waitFor(() =>
     expect(sent("save_custom_field")).toEqual([
       {
@@ -864,7 +864,10 @@ test("pessoa: cabeçalho, separadores e lápis", async () => {
   await openPerson("Rui")
   screen.getByText("Sala · Todas as lojas")
   expect(screen.queryByText(/não aceitou/)).toBeNull() // only in Login and security
-  screen.getByText("3/3")
+  within(screen.getByRole("navigation", { name: "Onde estás" })).getByRole(
+    "link",
+    { name: "Organização" }
+  )
   expect(
     screen.getByRole<HTMLButtonElement>("button", {
       name: "Entrar como esta pessoa",
@@ -925,7 +928,8 @@ test("pessoa: cabeçalho, separadores e lápis", async () => {
 
 test("pessoa: permissões como as da função; o que difere fica assinalado", async () => {
   await openPerson("Rui")
-  expect(await menu("Ações: Rui")).not.toContain("Exceções")
+  // the person page has no ⋯: what it had is already on the page
+  expect(screen.queryByRole("button", { name: "Ações: Rui" })).toBeNull()
   await userEvent.keyboard("{Escape}")
   await userEvent.click(screen.getByRole("tab", { name: "Permissões" }))
   const panel = within(screen.getByRole("tabpanel"))
@@ -935,8 +939,7 @@ test("pessoa: permissões como as da função; o que difere fica assinalado", as
       .map((e) => e.closest("li")!.querySelector("label")!.textContent)
   expect(differs()).toEqual([expect.stringMatching(/^Dar saída a pessoas/)]) // the exception he already has
   expect(
-    panel.getByRole<HTMLButtonElement>("button", { name: "Guardar alterações" })
-      .disabled
+    panel.getByRole<HTMLButtonElement>("button", { name: "Guardar" }).disabled
   ).toBe(true)
   // switching off what depends on it goes too
   await userEvent.click(
@@ -954,9 +957,7 @@ test("pessoa: permissões como as da função; o que difere fica assinalado", as
     expect.stringMatching(/^Ver dados pessoais/),
     expect.stringMatching(/^Editar dados pessoais/),
   ])
-  await userEvent.click(
-    panel.getByRole("button", { name: "Guardar alterações" })
-  )
+  await userEvent.click(panel.getByRole("button", { name: "Guardar" }))
   await waitFor(() =>
     expect(sent("change_access")).toEqual([
       {
@@ -990,7 +991,12 @@ test("pessoa: quem só tem PIN não recebe o que um PIN não abre; o Administrat
     (await screen.findAllByRole("option")).map((e) => e.textContent)
   ).toEqual(["Sala", "Livre", "Employee"]) // only a PIN: never administrator
   await userEvent.click(screen.getByRole("option", { name: "Livre" }))
-  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
+  // the Permissions tab has its own Save, still disabled
+  await userEvent.click(
+    screen
+      .getAllByRole<HTMLButtonElement>("button", { name: "Guardar" })
+      .find((b) => !b.disabled)!
+  )
   await waitFor(() =>
     expect(sent("save_people")[0]).toMatchObject({
       p_change: { changes: [{ member: "m1", fields: { role: "r2" } }] },
@@ -1100,9 +1106,7 @@ test("lista: barra das escolhidas, ações e editar em tabela", async () => {
   await userEvent.click(await screen.findByRole("switch", { name: "NIF" }))
   await userEvent.keyboard("{Escape}")
   screen.getByRole("columnheader", { name: "NIF" })
-  await userEvent.click(
-    screen.getByRole("button", { name: "Guardar alterações" })
-  )
+  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
   await waitFor(() => expect(sent("save_people")).toHaveLength(1))
   expect(sent("save_people")[0]).toEqual({
     p_company: "c1",
@@ -1140,10 +1144,7 @@ test("funções: pessoas e permissões de cada uma; duplicar; só se apaga a vaz
     ["Livre", "0", "0"],
     ["Employee", "1", "1"],
   ])
-  expect(await menu("Ações: Administrator")).toEqual([
-    "Duplicar",
-    "Visibilidade",
-  ])
+  expect(await menu("Ações: Administrator")).toEqual(["Duplicar"])
   await userEvent.keyboard("{Escape}")
   expect(await menu("Ações: Livre")).toContain("Apagar")
   await choose("Apagar")
@@ -1179,9 +1180,7 @@ test("função: permissões ligam-se umas às outras e confirmam-se", async () =
   expect(on("Editar dados pessoais")).toBe("false")
   await userEvent.click(screen.getByRole("tab", { name: "Visibilidade" }))
   await userEvent.click(screen.getByRole("tab", { name: "Permissões" }))
-  await userEvent.click(
-    screen.getByRole("button", { name: "Guardar alterações" })
-  )
+  await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
   await userEvent.click(
     await screen.findByRole("button", { name: "Confirmar" })
   )
@@ -1206,9 +1205,7 @@ test("função: o Administrator não se edita", async () => {
   expect(
     screen.getAllByRole<HTMLButtonElement>("switch").every((s) => s.disabled)
   ).toBe(true)
-  expect(
-    screen.queryByRole("button", { name: "Guardar alterações" })
-  ).toBeNull()
+  expect(screen.queryByRole("button", { name: "Guardar" })).toBeNull()
 })
 
 test("função: juntar pessoas, mudar de função e escolher quem vê", async () => {
@@ -1232,7 +1229,7 @@ test("função: juntar pessoas, mudar de função e escolher quem vê", async ()
   await userEvent.click(screen.getByRole("tab", { name: "Visibilidade" }))
   await userEvent.click(screen.getByRole("radio", { name: "Grupo dinâmico" }))
   const saveAll = () =>
-    userEvent.click(screen.getByRole("button", { name: "Guardar alterações" }))
+    userEvent.click(screen.getByRole("button", { name: "Guardar" }))
   await saveAll()
   await screen.findByText("Escolhe pelo menos um.")
   await userEvent.click(screen.getByRole("checkbox", { name: "Employee" }))

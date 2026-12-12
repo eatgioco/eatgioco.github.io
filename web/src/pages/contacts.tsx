@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react"
 
 import { useAccess } from "@/app/access"
+import { useConfirm } from "@/components/confirm"
 import { PageHeader } from "@/components/page-header"
 import { LoadFailed, Loading } from "@/components/status"
 import { Badge } from "@/components/ui/badge"
@@ -19,7 +20,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/window"
 import {
   Field,
   FieldError,
@@ -393,6 +394,7 @@ function ContactDialog({
     onDone()
   }
 
+  const { ask, window: confirmWindow } = useConfirm()
   const submit = (e: React.SubmitEvent) => {
     e.preventDefault()
     const clean = (s: string) => s.trim() || null
@@ -434,10 +436,8 @@ function ContactDialog({
   )
 
   return (
-    <DialogContent
-      className="max-h-[90svh] overflow-y-auto"
-      aria-describedby={undefined}
-    >
+    <DialogContent>
+      {confirmWindow}
       <form onSubmit={submit} className="contents">
         <DialogHeader>
           <DialogTitle>
@@ -485,8 +485,10 @@ function ContactDialog({
               variant="ghost"
               disabled={busy}
               onClick={() =>
-                confirm(t("contacts.archiveConfirm")) &&
-                write({ voided_at: new Date().toISOString() })
+                ask(
+                  t("contacts.archiveConfirm"),
+                  () => void write({ voided_at: new Date().toISOString() })
+                )
               }
             >
               {t("contacts.archive")}

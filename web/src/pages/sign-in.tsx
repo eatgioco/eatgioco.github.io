@@ -4,7 +4,7 @@ import { Navigate } from "react-router"
 import { useAccessState } from "@/app/access"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { EntryCard } from "@/components/entry-card"
 import {
   Field,
   FieldError,
@@ -38,30 +38,20 @@ export function SignInPage() {
   if (status !== "signedOut" && status !== "loading")
     return <Navigate to="/" replace />
   return (
-    <main className="mx-auto flex max-w-sm flex-col gap-4 p-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h1>{t("signIn.title")}</h1>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Tabs defaultValue="email" className="gap-4">
-            <TabsList>
-              <TabsTrigger value="email">{t("signIn.tabEmail")}</TabsTrigger>
-              <TabsTrigger value="pin">{t("signIn.tabPin")}</TabsTrigger>
-            </TabsList>
-            <TabsContent value="email">
-              <EmailForm />
-            </TabsContent>
-            <TabsContent value="pin">
-              <PinForm />
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
-      <LanguageSelect />
-    </main>
+    <EntryCard title={t("signIn.title")} after={<LanguageSelect />}>
+      <Tabs defaultValue="email" className="gap-4">
+        <TabsList>
+          <TabsTrigger value="email">{t("signIn.tabEmail")}</TabsTrigger>
+          <TabsTrigger value="pin">{t("signIn.tabPin")}</TabsTrigger>
+        </TabsList>
+        <TabsContent value="email">
+          <EmailForm />
+        </TabsContent>
+        <TabsContent value="pin">
+          <PinForm />
+        </TabsContent>
+      </Tabs>
+    </EntryCard>
   )
 }
 

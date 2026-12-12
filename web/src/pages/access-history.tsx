@@ -9,7 +9,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/window"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -26,7 +26,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/table"
 import routes from "@/config/routes.json"
 import { locale, t, type TextKey } from "@/i18n"
 import {
@@ -168,10 +168,7 @@ export function AccessHistoryPage() {
   return (
     <>
       <PageHeader
-        path={[
-          { label: t("org.title"), to: "/" + routes.people },
-          { label: t("roles.title"), to: "/" + routes.roles },
-        ]}
+        section={{ label: t("org.title"), to: "/" + routes.roles }}
         title={t("history.title")}
       />
       <div className="flex flex-wrap gap-2">
@@ -194,50 +191,48 @@ export function AccessHistoryPage() {
       {failed && <LoadFailed retry={() => setTurn(turn + 1)} />}
       {!rows && !failed && <Loading />}
       {rows && (
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("history.when")}</TableHead>
-                <TableHead>{t("history.who")}</TableHead>
-                <TableHead>{t("history.what")}</TableHead>
-                <TableHead />
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("history.when")}</TableHead>
+              <TableHead>{t("history.who")}</TableHead>
+              <TableHead>{t("history.what")}</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell>
+                  {new Date(r.at).toLocaleString(locale(), {
+                    dateStyle: "short",
+                    timeStyle: "short",
+                  })}
+                </TableCell>
+                <TableCell>{r.actor_name || t("common.nothing")}</TableCell>
+                <TableCell className="whitespace-normal">
+                  {sentence(r)}
+                </TableCell>
+                <TableCell className="text-right">
+                  {(r.before || r.after) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setOpen(r)}
+                    >
+                      {t("history.details")}
+                    </Button>
+                  )}
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>
-                    {new Date(r.at).toLocaleString(locale(), {
-                      dateStyle: "short",
-                      timeStyle: "short",
-                    })}
-                  </TableCell>
-                  <TableCell>{r.actor_name || t("common.nothing")}</TableCell>
-                  <TableCell className="whitespace-normal">
-                    {sentence(r)}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {(r.before || r.after) && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setOpen(r)}
-                      >
-                        {t("history.details")}
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              ))}
-              {rows.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4}>{t("history.empty")}</TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+            ))}
+            {rows.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={4}>{t("history.empty")}</TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
       )}
       {more && (
         <Button variant="outline" className="self-start" onClick={loadMore}>
@@ -246,10 +241,7 @@ export function AccessHistoryPage() {
       )}
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(undefined)}>
         {open && (
-          <DialogContent
-            aria-describedby={undefined}
-            className="max-h-[85svh] overflow-y-auto"
-          >
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>{sentence(open)}</DialogTitle>
             </DialogHeader>

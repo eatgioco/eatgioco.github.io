@@ -1,8 +1,8 @@
-import { EllipsisVertical } from "lucide-react"
 import { useState } from "react"
 import { useNavigate } from "react-router"
 
 import { useAccess } from "@/app/access"
+import { ActionsButton } from "@/components/actions-button"
 import { Button } from "@/components/button"
 import {
   Dialog,
@@ -10,12 +10,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/window"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -67,7 +66,7 @@ export function RoleNameDialog({
   }
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{t(heading)}</DialogTitle>
@@ -124,15 +123,7 @@ export function RoleMenu({
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={`${t("people.actions")}: ${role.name}`}
-          >
-            <EllipsisVertical />
-          </Button>
-        </DropdownMenuTrigger>
+        <ActionsButton label={`${t("people.actions")}: ${role.name}`} />
         <DropdownMenuContent align="end">
           {editable && (
             <DropdownMenuItem onSelect={() => setOpen("rename")}>
@@ -141,11 +132,6 @@ export function RoleMenu({
           )}
           <DropdownMenuItem onSelect={() => setOpen("duplicate")}>
             {t("roles.duplicate")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onSelect={() => go(`/${routes.role}?id=${role.id}&tab=visibility`)}
-          >
-            {t("visibility.title")}
           </DropdownMenuItem>
           {deletable && (
             <DropdownMenuItem onSelect={() => setOpen("delete")}>
@@ -172,7 +158,7 @@ export function RoleMenu({
         />
       )}
       <Dialog open={open === "delete"} onOpenChange={(o) => !o && close()}>
-        <DialogContent aria-describedby={undefined}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>
               {t("roles.deleteTitle", { name: role.name })}

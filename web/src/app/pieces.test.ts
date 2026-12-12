@@ -31,12 +31,47 @@ test("uma só peça de botões", () => {
   ])
 })
 
-test("uma só peça de cabeçalho de página", () => {
+test("uma só peça de cabeçalho de página, e o cartão nas páginas de entrada", () => {
   expect(using(/<h1[\s>]/)).toEqual([
+    "components/entry-card.tsx",
     "components/page-header.tsx",
-    // The entry cards (sign in, password, invitation): waiting for the Manel to choose the base.
-    "pages/invite.tsx",
-    "pages/password.tsx",
-    "pages/sign-in.tsx",
   ])
+  // A detail page has one level: "[section] › [name ⌄]".
+  expect(using(/<PageHeader\b[^>]*?\b(path|here)=/)).toEqual([])
+  expect(using(/@\/components\/ui\/card["']/)).toEqual([
+    "components/entry-card.tsx",
+    "pages/contacts.tsx", // the contact cards are content, not a page
+  ])
+})
+
+test("uma só peça de janela, em dois tamanhos", () => {
+  expect(using(/@\/components\/ui\/dialog["']/)).toEqual([
+    "components/window.tsx",
+  ])
+  expect(using(/<DialogContent[^>]*className=/)).toEqual([])
+})
+
+test("confirmações sempre numa janela do OS", () => {
+  expect(using(/(^|[^\w.])(window\.)?confirm\(/m)).toEqual([])
+})
+
+test("um só ícone de menu de ações", () => {
+  expect(
+    using(/\b(MoreHorizontal|MoreVertical|EllipsisVertical|Ellipsis)\b/)
+  ).toEqual(["components/actions-button.tsx"])
+})
+
+test("o botão de gravar diz sempre Save", async () => {
+  const { en } = await import("@/i18n/en")
+  const saves = Object.entries(en).filter(
+    ([k, v]) => /^Save\b/.test(v as string) && k !== "views.save"
+  )
+  expect(saves).toEqual([["common.save", "Save"]])
+})
+
+test("uma só peça de lista e de tabela, com caixa e contorno", () => {
+  expect(using(/@\/components\/ui\/table["']/)).toEqual([
+    "components/table.tsx",
+  ])
+  expect(using(/\bdivide-y\b/)).toEqual(["components/list.tsx"])
 })

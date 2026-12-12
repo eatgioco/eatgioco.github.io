@@ -240,7 +240,7 @@ export function EditTable({
   return (
     <>
       <PageHeader
-        path={[{ label: t("org.title"), to: "/" + routes.people }]}
+        section={{ label: t("org.title"), to: "/" + routes.people }}
         title={t("bulk.edit")}
         sub={
           t(ids.length === 1 ? "bulk.person" : "bulk.people", {
@@ -257,7 +257,7 @@ export function EditTable({
               {t("common.cancel")}
             </Button>
             <Button disabled={busy || changed.length === 0} onClick={save}>
-              {t(busy ? "common.saving" : "roles.save")}
+              {t(busy ? "common.saving" : "common.save")}
             </Button>
           </div>
         }
@@ -370,7 +370,7 @@ export function EditTable({
               </PopoverContent>
             </Popover>
           </div>
-          <div className="overflow-x-auto">
+          <div className="w-full overflow-x-auto rounded-md border">
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="bg-muted text-left">

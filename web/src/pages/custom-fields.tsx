@@ -1,9 +1,10 @@
-import { MoreHorizontal, Plus, X } from "lucide-react"
+import { Plus, X } from "lucide-react"
 import { useState } from "react"
 
 import { useAccess } from "@/app/access"
 import { FieldInput } from "@/components/field-input"
 import { LoadFailed, Loading } from "@/components/status"
+import { ActionsButton } from "@/components/actions-button"
 import { Button } from "@/components/button"
 import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
@@ -13,12 +14,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/window"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -36,7 +36,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/table"
 import { Switch } from "@/components/ui/switch"
 import { t, type TextKey } from "@/i18n"
 import {
@@ -65,52 +65,44 @@ export function CustomFieldsPage() {
       {failed && <LoadFailed retry={reload} />}
       {!data && !failed && <Loading />}
       {data && (
-        <div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("fields.name")}</TableHead>
-                <TableHead>{t("fields.typeShort")}</TableHead>
-                <TableHead>{t("fields.required")}</TableHead>
-                <TableHead />
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("fields.name")}</TableHead>
+              <TableHead>{t("fields.typeShort")}</TableHead>
+              <TableHead>{t("fields.required")}</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.custom_fields.map((f) => (
+              <TableRow key={f.id}>
+                <TableCell className="font-medium">{f.title}</TableCell>
+                <TableCell>{t(`fields.type.${f.type}`)}</TableCell>
+                <TableCell>
+                  {t(f.required ? "fields.yes" : "fields.no")}
+                </TableCell>
+                <TableCell className="text-right">
+                  <DropdownMenu>
+                    <ActionsButton
+                      label={`${t("people.actions")}: ${f.title}`}
+                    />
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={() => setOpen(f)}>
+                        {t("common.edit")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
               </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.custom_fields.map((f) => (
-                <TableRow key={f.id}>
-                  <TableCell className="font-medium">{f.title}</TableCell>
-                  <TableCell>{t(`fields.type.${f.type}`)}</TableCell>
-                  <TableCell>
-                    {t(f.required ? "fields.yes" : "fields.no")}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`${t("people.actions")}: ${f.title}`}
-                        >
-                          <MoreHorizontal />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onSelect={() => setOpen(f)}>
-                          {t("common.edit")}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {data.custom_fields.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4}>{t("fields.empty")}</TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+            ))}
+            {data.custom_fields.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={4}>{t("fields.empty")}</TableCell>
+              </TableRow>
+            )}
+          </TableBody>
+        </Table>
       )}
       {open && (
         <FieldDialog
@@ -173,10 +165,7 @@ function FieldDialog({
   }
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent
-        aria-describedby={undefined}
-        className="max-h-[85svh] overflow-y-auto"
-      >
+      <DialogContent>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{t(field ? "fields.edit" : "fields.add")}</DialogTitle>
@@ -277,9 +266,7 @@ function FieldDialog({
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={busy}>
-              {t(
-                busy ? "common.saving" : field ? "roles.save" : "fields.create"
-              )}
+              {t(busy ? "common.saving" : "common.save")}
             </Button>
           </DialogFooter>
         </form>

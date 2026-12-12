@@ -9,7 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/window"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -130,7 +130,7 @@ export function PeopleViews({
       </DropdownMenu>
       {error && !naming && <FieldError>{t(error)}</FieldError>}
       <Dialog open={naming} onOpenChange={setNaming}>
-        <DialogContent aria-describedby={undefined}>
+        <DialogContent>
           <form onSubmit={save} className="flex flex-col gap-4">
             <DialogHeader>
               <DialogTitle>{t("views.save")}</DialogTitle>

@@ -5,7 +5,7 @@ import { useAccessState } from "@/app/access"
 import { FieldInput } from "@/components/field-input"
 import { LoadFailed, Loading } from "@/components/status"
 import { Button } from "@/components/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { EntryCard } from "@/components/entry-card"
 import {
   Field,
   FieldError,
@@ -240,20 +240,7 @@ function Page({
   heading?: string
   children: React.ReactNode
 }) {
-  return (
-    <main className="mx-auto flex max-w-sm flex-col gap-4 p-4">
-      <Card>
-        {heading && (
-          <CardHeader>
-            <CardTitle>
-              <h1>{heading}</h1>
-            </CardTitle>
-          </CardHeader>
-        )}
-        <CardContent>{children}</CardContent>
-      </Card>
-    </main>
-  )
+  return <EntryCard title={heading}>{children}</EntryCard>
 }
 
 /** No email: there is nothing to choose, only the PIN to receive. */

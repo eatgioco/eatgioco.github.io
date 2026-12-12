@@ -59,7 +59,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/table"
 import routes from "@/config/routes.json"
 import { locale, t, type TextKey } from "@/i18n"
 import { normalize } from "@/lib/contacts"
@@ -389,91 +389,87 @@ export function PeoplePage() {
             </div>
           )}
           {actions.windows}
-          <div>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>
-                    <Checkbox
-                      aria-label={t("people.selectAll")}
-                      checked={
-                        picked.length === 0
-                          ? false
-                          : picked.length === rows.length || "indeterminate"
-                      }
-                      onCheckedChange={(on) =>
-                        setChosen(on === true ? rows.map((m) => m.id) : [])
-                      }
-                    />
-                  </TableHead>
-                  <TableHead>{t("people.employee")}</TableHead>
-                  {columns.map((c) => (
-                    <TableHead key={c}>{t(COLUMN_NAME[c])}</TableHead>
-                  ))}
-                  <TableHead />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((m) => {
-                  const to = `/${routes.person}?id=${m.id}`
-                  return (
-                    <TableRow
-                      key={m.id}
-                      className="cursor-pointer"
-                      data-state={
-                        chosen.includes(m.id) ? "selected" : undefined
-                      }
-                      onClick={() => go(to)}
-                    >
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          aria-label={t("people.select", { name: m.name })}
-                          checked={chosen.includes(m.id)}
-                          onCheckedChange={(on) =>
-                            setChosen(
-                              on === true
-                                ? [...chosen, m.id]
-                                : chosen.filter((x) => x !== m.id)
-                            )
-                          }
-                        />
-                      </TableCell>
-                      <TableCell className="font-medium">
-                        <Link
-                          to={to}
-                          className="flex items-center gap-2"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <Avatar aria-hidden>
-                            <AvatarFallback>{initials(m.name)}</AvatarFallback>
-                          </Avatar>
-                          {m.name}
-                        </Link>
-                      </TableCell>
-                      {columns.map((c) => (
-                        <TableCell key={c} className="whitespace-normal">
-                          {cell(c, m, data)}
-                        </TableCell>
-                      ))}
-                      <TableCell
-                        className="text-right"
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>
+                  <Checkbox
+                    aria-label={t("people.selectAll")}
+                    checked={
+                      picked.length === 0
+                        ? false
+                        : picked.length === rows.length || "indeterminate"
+                    }
+                    onCheckedChange={(on) =>
+                      setChosen(on === true ? rows.map((m) => m.id) : [])
+                    }
+                  />
+                </TableHead>
+                <TableHead>{t("people.employee")}</TableHead>
+                {columns.map((c) => (
+                  <TableHead key={c}>{t(COLUMN_NAME[c])}</TableHead>
+                ))}
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((m) => {
+                const to = `/${routes.person}?id=${m.id}`
+                return (
+                  <TableRow
+                    key={m.id}
+                    className="cursor-pointer"
+                    data-state={chosen.includes(m.id) ? "selected" : undefined}
+                    onClick={() => go(to)}
+                  >
+                    <TableCell onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        aria-label={t("people.select", { name: m.name })}
+                        checked={chosen.includes(m.id)}
+                        onCheckedChange={(on) =>
+                          setChosen(
+                            on === true
+                              ? [...chosen, m.id]
+                              : chosen.filter((x) => x !== m.id)
+                          )
+                        }
+                      />
+                    </TableCell>
+                    <TableCell className="font-medium">
+                      <Link
+                        to={to}
+                        className="flex items-center gap-2"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <PersonMenu member={m} data={data} actions={actions} />
+                        <Avatar aria-hidden>
+                          <AvatarFallback>{initials(m.name)}</AvatarFallback>
+                        </Avatar>
+                        {m.name}
+                      </Link>
+                    </TableCell>
+                    {columns.map((c) => (
+                      <TableCell key={c} className="whitespace-normal">
+                        {cell(c, m, data)}
                       </TableCell>
-                    </TableRow>
-                  )
-                })}
-                {rows.length === 0 && (
-                  <TableRow>
-                    <TableCell colSpan={columns.length + 3}>
-                      {t("people.empty")}
+                    ))}
+                    <TableCell
+                      className="text-right"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <PersonMenu member={m} data={data} actions={actions} />
                     </TableCell>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
+                )
+              })}
+              {rows.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={columns.length + 3}>
+                    {t("people.empty")}
+                  </TableCell>
+                </TableRow>
+              )}
+            </TableBody>
+          </Table>
           {adding && (
             <AddPerson
               data={data}

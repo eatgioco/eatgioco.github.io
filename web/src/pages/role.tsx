@@ -1,4 +1,4 @@
-import { EllipsisVertical, Plus } from "lucide-react"
+import { Plus } from "lucide-react"
 import { useState } from "react"
 import { Link, Navigate, useSearchParams } from "react-router"
 
@@ -9,7 +9,9 @@ import { MoveDialog } from "@/components/move-dialog"
 import { PermissionList } from "@/components/permission-list"
 import { PersonStatus } from "@/components/person-status"
 import { RoleMenu } from "@/components/role-menu"
+import { List } from "@/components/list"
 import { LoadFailed, Loading } from "@/components/status"
+import { ActionsButton } from "@/components/actions-button"
 import { Button } from "@/components/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -18,12 +20,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/window"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -42,7 +43,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
+} from "@/components/table"
 import {
   Tabs,
   TabsContent,
@@ -91,12 +92,13 @@ export function RolePage() {
       {failed && <LoadFailed retry={reload} />}
       {!data && !failed && <Loading />}
       {data && role && (
-        <div className="flex max-w-3xl flex-col gap-4" key={role.id}>
+        <div className="flex flex-col gap-4" key={role.id}>
           <PageHeader
-            path={[
-              { label: t("org.title"), to: "/" + routes.people },
-              { label: t("roles.title"), to: "/" + routes.roles },
-            ]}
+            section={{ label: t("org.title"), to: "/" + routes.roles }}
+            jump={{
+              items: data.roles,
+              to: (id) => `/${routes.role}?id=${id}`,
+            }}
             title={role.name}
             actions={<RoleMenu role={role} onChanged={reload} />}
           />
@@ -173,35 +175,33 @@ function People({
   menu?: (m: Member) => React.ReactNode
 }) {
   return (
-    <div className="rounded-md border">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("people.name")}</TableHead>
-            <TableHead>{t("people.status")}</TableHead>
-            {menu && <TableHead />}
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t("people.name")}</TableHead>
+          <TableHead>{t("people.status")}</TableHead>
+          {menu && <TableHead />}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {people.map((m) => (
+          <TableRow key={m.id}>
+            <TableCell className="font-medium">
+              <Link to={`/${routes.person}?id=${m.id}`}>{m.name}</Link>
+            </TableCell>
+            <TableCell>
+              <PersonStatus status={statusOf(m)} />
+            </TableCell>
+            {menu && <TableCell className="text-right">{menu(m)}</TableCell>}
           </TableRow>
-        </TableHeader>
-        <TableBody>
-          {people.map((m) => (
-            <TableRow key={m.id}>
-              <TableCell className="font-medium">
-                <Link to={`/${routes.person}?id=${m.id}`}>{m.name}</Link>
-              </TableCell>
-              <TableCell>
-                <PersonStatus status={statusOf(m)} />
-              </TableCell>
-              {menu && <TableCell className="text-right">{menu(m)}</TableCell>}
-            </TableRow>
-          ))}
-          {people.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={menu ? 3 : 2}>{t(empty)}</TableCell>
-            </TableRow>
-          )}
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+        {people.length === 0 && (
+          <TableRow>
+            <TableCell colSpan={menu ? 3 : 2}>{t(empty)}</TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
   )
 }
 
@@ -238,15 +238,7 @@ function Employees({ role, data, reload }: Props) {
         menu={(m) =>
           m.is_me ? null : (
             <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`${t("people.actions")}: ${m.name}`}
-                >
-                  <EllipsisVertical />
-                </Button>
-              </DropdownMenuTrigger>
+              <ActionsButton label={`${t("people.actions")}: ${m.name}`} />
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setMoving(m)}>
                   {t("role.move")}
@@ -308,10 +300,7 @@ function AddDialog({
   const rest = chosen.filter((i) => !ids.includes(i))
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        aria-describedby={undefined}
-        className="max-h-[85svh] overflow-y-auto"
-      >
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("role.add")}</DialogTitle>
         </DialogHeader>
@@ -348,7 +337,7 @@ function AddDialog({
             set={(on) => setChosen(on ? [...rest, ...ids] : rest)}
           />
         )}
-        <ul className="flex flex-col divide-y rounded-md border">
+        <List>
           {shown.map((m) => (
             <li key={m.id} className="flex items-center gap-2 p-3">
               <Check
@@ -367,7 +356,7 @@ function AddDialog({
             </li>
           ))}
           {shown.length === 0 && <li className="p-3">{t("people.empty")}</li>}
-        </ul>
+        </List>
         {dialog}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
@@ -418,7 +407,7 @@ function Permissions({ role, data, reload }: Props) {
             })
           }
         >
-          {t(busy ? "common.saving" : "roles.save")}
+          {t(busy ? "common.saving" : "common.save")}
         </Button>
       )}
     </>
@@ -473,9 +462,9 @@ function VisibilityTab({ role, data, reload }: Props) {
         ))}
       </RadioGroup>
       {options.length > 0 && (
-        <ul className="flex flex-col gap-3 rounded-md border p-3">
+        <List>
           {options.map((o) => (
-            <li key={o.id}>
+            <li key={o.id} className="py-3">
               <Check
                 id={"see-" + o.id}
                 label={o.name}
@@ -487,13 +476,13 @@ function VisibilityTab({ role, data, reload }: Props) {
               />
             </li>
           ))}
-        </ul>
+        </List>
       )}
       {missing && <FieldError>{t("visibility.choose")}</FieldError>}
       {dialog}
       {!fixed && (
         <Button className="self-start" disabled={busy || !dirty} onClick={save}>
-          {t(busy ? "common.saving" : "roles.save")}
+          {t(busy ? "common.saving" : "common.save")}
         </Button>
       )}
     </>

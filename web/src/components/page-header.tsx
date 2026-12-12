@@ -1,53 +1,79 @@
-// The one page header of the OS: the path, then the title.
+// The one page header of the OS (CLAUDE.md).
+// A detail page: "[section] › [name ⌄]". The section goes back to the list;
+// the name opens the list to jump to another item of it. No levels in between.
 // No screen writes its own <h1> (pieces.test.ts).
-import { ChevronRight } from "lucide-react"
+import { ChevronDown, ChevronRight } from "lucide-react"
 import type { ReactNode } from "react"
-import { Link } from "react-router"
+import { Link, useNavigate } from "react-router"
 
+import { Button } from "@/components/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { t } from "@/i18n"
 
-export type Crumb = { label: string; to: string }
+type Item = { id: string; name: string }
 
 export function PageHeader({
-  path,
-  here,
-  aside,
+  section,
+  jump,
   lead,
   title,
   sub,
   actions,
 }: {
-  /** Where this page sits; with it, the path is shown. */
-  path?: Crumb[]
-  /** The last step of the path; by default, the title. */
-  here?: ReactNode
-  /** At the end of the path line. */
-  aside?: ReactNode
+  /** The list this page belongs to. */
+  section?: { label: string; to: string }
+  /** The other items of that list, and where each one opens. */
+  jump?: { items: Item[]; to: (id: string) => string }
   /** Before the title (a picture). */
   lead?: ReactNode
-  title: ReactNode
+  title: string
   /** Under the title. */
   sub?: ReactNode
   /** At the end of the title line. */
   actions?: ReactNode
 }) {
+  const go = useNavigate()
   return (
     <>
-      {path && (
+      {section && (
         <nav
           aria-label={t("person.where")}
           className="flex flex-wrap items-center gap-2"
         >
-          {path.map((c) => (
-            <span key={c.to} className="flex items-center gap-2">
-              <Link to={c.to} className="text-muted-foreground">
-                {c.label}
-              </Link>
-              <ChevronRight className="size-4 text-muted-foreground" />
-            </span>
-          ))}
-          {here ?? <span>{title}</span>}
-          {aside && <div className="ml-auto">{aside}</div>}
+          <Link to={section.to} className="text-muted-foreground">
+            {section.label}
+          </Link>
+          <ChevronRight className="size-4 text-muted-foreground" />
+          {jump ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size="sm">
+                  {title}
+                  <ChevronDown />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className="max-h-80 w-auto overflow-y-auto"
+              >
+                {jump.items.map((i) => (
+                  <DropdownMenuItem
+                    key={i.id}
+                    onSelect={() => go(jump.to(i.id))}
+                  >
+                    {i.name}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <span>{title}</span>
+          )}
         </nav>
       )}
       <header className="flex flex-wrap items-center gap-4">

@@ -4,7 +4,7 @@ import { Link, useNavigate } from "react-router"
 import { useAccessState } from "@/app/access"
 import { Loading } from "@/components/status"
 import { Button } from "@/components/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { EntryCard } from "@/components/entry-card"
 import {
   Field,
   FieldError,
@@ -53,18 +53,7 @@ export function PasswordPage() {
   } else if (status === "loading") body = <Loading />
   else body = <PasswordForm />
 
-  return (
-    <main className="mx-auto flex max-w-sm flex-col gap-4 p-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>
-            <h1>{t("password.title")}</h1>
-          </CardTitle>
-        </CardHeader>
-        <CardContent>{body}</CardContent>
-      </Card>
-    </main>
-  )
+  return <EntryCard title={t("password.title")}>{body}</EntryCard>
 }
 
 /** before: what has to work first (an error code when it did not). */
@@ -131,7 +120,7 @@ export function PasswordForm({
         </Field>
         {error && <FieldError>{t(error, { min: MIN })}</FieldError>}
         <Button type="submit" disabled={busy}>
-          {t(busy ? "common.saving" : "password.submit")}
+          {t(busy ? "common.saving" : "common.save")}
         </Button>
       </FieldGroup>
     </form>

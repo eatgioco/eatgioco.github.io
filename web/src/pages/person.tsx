@@ -1,16 +1,6 @@
-import {
-  Check,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  Copy,
-  FileText,
-  Pencil,
-  Plus,
-  Upload,
-} from "lucide-react"
+import { Check, Copy, FileText, Pencil, Plus, Upload } from "lucide-react"
 import { useState } from "react"
-import { useNavigate, useSearchParams } from "react-router"
+import { useSearchParams } from "react-router"
 
 import { useAccess } from "@/app/access"
 import { useAccessChange } from "@/components/access-change"
@@ -18,10 +8,10 @@ import { FieldInput } from "@/components/field-input"
 import { PageHeader } from "@/components/page-header"
 import { PersonPermissions } from "@/components/person-permissions"
 import {
-  PersonMenu,
   usePersonActions,
   type PersonActions,
 } from "@/components/person-actions"
+import { List } from "@/components/list"
 import { LoadFailed, Loading } from "@/components/status"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -32,13 +22,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
+} from "@/components/window"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import {
@@ -142,9 +126,15 @@ function PersonView({
   return (
     <>
       <PageHeader
-        path={org && [{ label: t("org.title"), to: "/" + routes.people }]}
-        here={org && <PersonPicker p={p} org={org} />}
-        aside={org && <PersonSteps p={p} org={org} />}
+        section={org && { label: t("org.title"), to: "/" + routes.people }}
+        jump={
+          org && {
+            items: org.members.filter(
+              (m) => !m.external && m.status !== "deactivated"
+            ),
+            to: (id) => `/${routes.person}?id=${id}`,
+          }
+        }
         lead={
           <Avatar className="size-16" aria-hidden>
             <AvatarFallback className="text-xl">
@@ -168,14 +158,6 @@ function PersonView({
               <Button variant="outline" disabled>
                 {t("person.enterAs")}
               </Button>
-            )}
-            {member && org && (
-              <PersonMenu
-                member={member}
-                data={org}
-                actions={actions}
-                outlined
-              />
             )}
           </div>
         }
@@ -235,73 +217,6 @@ function PersonView({
         </div>
       </Tabs>
     </>
-  )
-}
-
-function usePeopleList(p: PersonPageData, org: Overview) {
-  const go = useNavigate()
-  const list = org.members.filter(
-    (m) => !m.external && m.status !== "deactivated"
-  )
-  const at = list.findIndex((m) => m.id === p.id)
-  const to = (id: string) => go(`/${routes.person}?id=${id}`)
-  return { list, at, to }
-}
-
-/** The last step of the path: the name, to jump to another person. */
-function PersonPicker({ p, org }: { p: PersonPageData; org: Overview }) {
-  const { list, to } = usePeopleList(p, org)
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="sm">
-          {p.name}
-          <ChevronDown />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        className="max-h-80 w-auto overflow-y-auto"
-      >
-        {list.map((m) => (
-          <DropdownMenuItem key={m.id} onSelect={() => to(m.id)}>
-            {m.name}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-/** The previous and next person. */
-function PersonSteps({ p, org }: { p: PersonPageData; org: Overview }) {
-  const { list, at, to } = usePeopleList(p, org)
-  if (at < 0) return null
-  const step = (n: number) => list[at + n] && to(list[at + n].id)
-  return (
-    <div className="flex items-center gap-1">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("person.previous")}
-        disabled={at === 0}
-        onClick={() => step(-1)}
-      >
-        <ChevronLeft />
-      </Button>
-      <span className="text-muted-foreground tabular-nums">
-        {at + 1}/{list.length}
-      </span>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={t("person.next")}
-        disabled={at === list.length - 1}
-        onClick={() => step(1)}
-      >
-        <ChevronRight />
-      </Button>
-    </div>
   )
 }
 
@@ -508,12 +423,12 @@ function Documents({ p }: { p: PersonPageData }) {
           </Button>
         )}
       </TabHeader>
-      <ul className="divide-y">
+      <List>
         <li className="flex items-center gap-2 py-3 text-muted-foreground">
           <FileText className="size-4" />
           {t("person.noDocuments")}
         </li>
-      </ul>
+      </List>
     </>
   )
 }
@@ -539,7 +454,7 @@ function Items({ p, reload }: { p: PersonPageData; reload: () => void }) {
         )}
       </TabHeader>
       {error && <FieldError>{t(error)}</FieldError>}
-      <ul className="divide-y">
+      <List>
         {(p.items ?? []).map((i) => (
           <li key={i.id} className="flex flex-wrap items-center gap-4 py-3">
             <span
@@ -575,7 +490,7 @@ function Items({ p, reload }: { p: PersonPageData; reload: () => void }) {
         {p.items?.length === 0 && (
           <li className="py-3 text-muted-foreground">{t("items.none")}</li>
         )}
-      </ul>
+      </List>
       {adding && (
         <AddItem
           onClose={() => setAdding(false)}
@@ -608,7 +523,7 @@ function AddItem({
   })
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent>
         <form
           className="flex flex-col gap-4"
           onSubmit={(e) => {
@@ -676,7 +591,7 @@ function Notes({ p, reload }: { p: PersonPageData; reload: () => void }) {
           {t("notes.add")}
         </Button>
       </TabHeader>
-      <ul className="divide-y">
+      <List>
         {(p.notes ?? []).map((n) => (
           <li key={n.id} className="flex flex-wrap gap-4 py-3">
             <span className="flex-1 whitespace-pre-line">{n.body}</span>
@@ -688,9 +603,9 @@ function Notes({ p, reload }: { p: PersonPageData; reload: () => void }) {
         {p.notes?.length === 0 && (
           <li className="py-3 text-muted-foreground">{t("notes.none")}</li>
         )}
-      </ul>
+      </List>
       <Dialog open={writing} onOpenChange={setWriting}>
-        <DialogContent aria-describedby={undefined}>
+        <DialogContent>
           <form onSubmit={save} className="flex flex-col gap-4">
             <DialogHeader>
               <DialogTitle>{t("notes.add")}</DialogTitle>
@@ -764,7 +679,7 @@ function Security({
   return (
     <>
       {error && <FieldError>{t(error)}</FieldError>}
-      <ul className="divide-y">
+      <List>
         <Row label="person.field.email" value={p.fields?.email}>
           {p.can.email && (
             <Button variant="outline" onClick={() => setEmail(true)}>
@@ -816,7 +731,7 @@ function Security({
             </Button>
           </Row>
         )}
-      </ul>
+      </List>
       {email && (
         <EmailDialog
           p={p}
@@ -829,7 +744,7 @@ function Security({
       )}
       {pin && (
         <Dialog open onOpenChange={() => setPin(undefined)}>
-          <DialogContent aria-describedby={undefined}>
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>{t("security.pinOf", { name: p.name })}</DialogTitle>
             </DialogHeader>
@@ -857,7 +772,7 @@ function EmailDialog({
   const { send, busy, dialog } = useAccessChange(onDone, "save_people")
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent>
         <form
           className="flex flex-col gap-4"
           onSubmit={(e) => {
@@ -906,7 +821,7 @@ function Own({ p }: { p: PersonPageData }) {
   }
   return (
     <>
-      <ul className="divide-y">
+      <List>
         {!p.by_pin && (
           <Row
             label="security.password"
@@ -927,9 +842,9 @@ function Own({ p }: { p: PersonPageData }) {
             </Button>
           </Row>
         )}
-      </ul>
+      </List>
       <Dialog open={!!open} onOpenChange={(o) => !o && close()}>
-        <DialogContent aria-describedby={undefined}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>
               {t(

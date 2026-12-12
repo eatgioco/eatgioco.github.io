@@ -1,3 +1,4 @@
+import { List } from "@/components/list"
 import { Badge } from "@/components/ui/badge"
 import {
   Select,
@@ -90,9 +91,7 @@ export function PermissionList({
   return themes.map((theme) => (
     <section key={theme} className="flex flex-col gap-2">
       <h2 className="text-sm font-medium">{t(themeName(theme))}</h2>
-      <ul className="flex flex-col divide-y rounded-md border">
-        {catalog.filter((p) => p.theme === theme).map(row)}
-      </ul>
+      <List>{catalog.filter((p) => p.theme === theme).map(row)}</List>
     </section>
   ))
 }

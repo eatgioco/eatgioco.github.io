@@ -8,7 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/window"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { t, type TextKey } from "@/i18n"
@@ -45,7 +45,7 @@ export function ContractDialog({
   }
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent>
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>{t("contracts.add")}</DialogTitle>
@@ -69,7 +69,7 @@ export function ContractDialog({
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={busy}>
-              {t(busy ? "common.saving" : "contracts.create")}
+              {t(busy ? "common.saving" : "common.save")}
             </Button>
           </DialogFooter>
         </form>

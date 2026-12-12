@@ -1,9 +1,9 @@
-import { MoreHorizontal } from "lucide-react"
 import { useState } from "react"
 
 import { useAccessChange } from "@/components/access-change"
 import { InviteLinks, type Invite } from "@/components/invite-link"
 import { MoveDialog } from "@/components/move-dialog"
+import { ActionsButton } from "@/components/actions-button"
 import { Button } from "@/components/button"
 import {
   Dialog,
@@ -11,12 +11,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/window"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { FieldError } from "@/components/ui/field"
 import {
@@ -104,27 +103,17 @@ export function PersonMenu({
   member: m,
   data,
   actions,
-  outlined,
 }: {
   member: Member
   data: Overview
   actions: PersonActions
-  outlined?: boolean
 }) {
   const access = data.can_edit && !m.is_me
   const send = m.can_invite && m.status !== "invited"
   if (!send && !access) return null
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant={outlined ? "outline" : "ghost"}
-          size={outlined ? "icon" : "icon-sm"}
-          aria-label={`${t("people.actions")}: ${m.name}`}
-        >
-          <MoreHorizontal />
-        </Button>
-      </DropdownMenuTrigger>
+      <ActionsButton label={`${t("people.actions")}: ${m.name}`} />
       <DropdownMenuContent align="end" className="w-auto">
         {/* Resending lives only in Login and security. */}
         {m.can_invite && m.status !== "invited" && (
@@ -157,7 +146,7 @@ function StoreDialog({
   const { send, busy, dialog } = useAccessChange(onDone)
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("bulk.addToStore")}</DialogTitle>
         </DialogHeader>

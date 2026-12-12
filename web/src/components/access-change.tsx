@@ -2,13 +2,14 @@ import { useState } from "react"
 
 import { useAccess } from "@/app/access"
 import { Button } from "@/components/button"
+import { List } from "@/components/list"
 import {
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/window"
 import { FieldError } from "@/components/ui/field"
 import { t, type TextKey } from "@/i18n"
 import {
@@ -74,14 +75,11 @@ export function useAccessChange(
         onOpenChange={(open) => !open && setAsking(undefined)}
       >
         {asking && (
-          <DialogContent
-            aria-describedby={undefined}
-            className="max-h-[85svh] overflow-y-auto"
-          >
+          <DialogContent>
             <DialogHeader>
               <DialogTitle>{t("change.title")}</DialogTitle>
             </DialogHeader>
-            <ul className="flex flex-col divide-y rounded-md border">
+            <List>
               {asking.changes.map((p) => (
                 <li key={p.id} className="flex flex-col gap-2 p-3">
                   <span className="font-medium">{p.name}</span>
@@ -89,7 +87,7 @@ export function useAccessChange(
                   <Items heading="change.loses" items={p.loses} />
                 </li>
               ))}
-            </ul>
+            </List>
             <DialogFooter>
               <Button variant="outline" onClick={() => setAsking(undefined)}>
                 {t("common.cancel")}

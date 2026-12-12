@@ -8,7 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
+} from "@/components/window"
 import {
   Select,
   SelectContent,
@@ -37,7 +37,7 @@ export function MoveDialog({
   const { send, busy, dialog } = useAccessChange(onDone)
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent aria-describedby={undefined}>
+      <DialogContent>
         <DialogHeader>
           <DialogTitle>
             {members.length === 1

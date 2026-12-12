@@ -15,7 +15,7 @@ import type { Invite } from "@/components/invite-link"
 import { StoresInput } from "@/components/stores-input"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/button"
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogTitle } from "@/components/window"
 import {
   Field,
   FieldError,
@@ -450,12 +450,7 @@ export function AddPerson({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent
-        aria-describedby={undefined}
-        // Always the same size: a longer section scrolls inside.
-        className="flex h-[min(46rem,calc(100svh-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(72rem,calc(100%-2rem))] sm:flex-row"
-        onInteractOutside={(e) => e.preventDefault()}
-      >
+      <DialogContent size="large" onInteractOutside={(e) => e.preventDefault()}>
         <div className="flex shrink-0 flex-col gap-4 p-4 sm:w-72 sm:gap-6 sm:border-r sm:p-6">
           <DialogTitle className="text-xl">{t("people.add")}</DialogTitle>
           <nav
