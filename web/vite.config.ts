@@ -31,6 +31,8 @@ export default defineConfig({
       "@": resolve(import.meta.dirname, "./src"),
     },
   },
+  // the tests read docs/inventory.md, one folder up
+  server: { fs: { allow: [".."] } },
   test: {
     environment: "jsdom",
     globals: true,

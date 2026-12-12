@@ -84,23 +84,23 @@ Endereço: `/app/invite#código` · Quem vê: quem abre o link de um convite (n�
 
 ### Contacts
 
-Endereço: `/app/contacts` · Quem vê: todos os que entraram · Ficheiro: `web/src/pages/contacts.tsx`
+Endereço: `/app/contacts` · Quem vê: todos os que entraram · Ficheiros: `web/src/pages/contacts.tsx` (+ `web/src/areas/contacts/contact-card.tsx`, `contact-dialog.tsx`, `web/src/lib/contacts.ts`)
 
 | Função | Tipo | Onde está | O que faz | Estado |
 |---|---|---|---|---|
 | Search by name, category or job [Pesquisar por nome, categoria ou função] | campo de pesquisa | topo | Filtra os quatro separadores ao mesmo tempo; os números nos separadores acompanham | feito |
 | Suppliers [Fornecedores] (n) | separador | topo | Cartões dos fornecedores, favoritos primeiro. Só leitura | feito |
-| Team [Equipa] (n) | separador | topo | Cartões das pessoas ativas da equipa. Só leitura | feito |
+| Team [Equipa] (n) | separador | topo | Cartões das pessoas ativas da equipa. Só leitura | ponta solta: lê a lista antiga de pessoas (tabela `people`, vinda do Firebase), não as pessoas da Organization |
 | Services [Serviços] (n) | separador | topo | Cartões dos serviços | feito |
 | Emergencies [Emergências] (n) | separador | topo | Cartões das emergências | feito |
 | Favourite [Favorito] / Private [Privado] | etiqueta | cartão | Marca um fornecedor favorito / um serviço privado | feito |
 | Call [Ligar] | botão | cartão | Abre a chamada para o telefone. Só se houver telefone | feito |
 | Email | botão | cartão | Abre o email (nos fornecedores, o email de encomendas). Só se houver email | feito |
 | WhatsApp | botão | cartão | Abre o WhatsApp numa janela nova. Só se houver número de WhatsApp | feito |
-| Edit [Editar] | botão | cartão de serviço ou emergência | Abre a janela «Edit contact». Só para quem pode editar contactos (fornecedores em escrita) | feito |
-| New service [Novo serviço] | botão | separador Services | Abre a janela para criar um serviço. Só para quem pode editar contactos | feito |
-| New emergency [Nova emergência] | botão | separador Emergencies | Abre a janela para criar uma emergência. Só para quem pode editar contactos | feito |
-| Janela New service / New emergency / Edit contact [Editar contacto] | janela | — | Campos: Name * [Nome *], Category [Categoria]; nos serviços Contact [Contacto], Phone [Telefone], WhatsApp, Email e a caixa «Private: only for people who can edit contacts» [Privado: só para quem pode editar contactos]; nas emergências Phone * e Order [Ordem]; Notes [Notas] | feito |
+| Edit [Editar] | botão | cartão de serviço ou emergência | Abre a janela «Edit contact». Só para quem pode editar contactos (fornecedores em escrita) | à espera: o Manel decide quem edita contactos (hoje segue a permissão de escrita de Fornecedores, como na base de dados) |
+| New service [Novo serviço] | botão | separador Services | Abre a janela para criar um serviço. Só para quem pode editar contactos | à espera: o Manel decide quem edita contactos (hoje segue a permissão de escrita de Fornecedores, como na base de dados) |
+| New emergency [Nova emergência] | botão | separador Emergencies | Abre a janela para criar uma emergência. Só para quem pode editar contactos | à espera: o Manel decide quem edita contactos (hoje segue a permissão de escrita de Fornecedores, como na base de dados) |
+| Janela New service / New emergency / Edit contact [Editar contacto] | janela | — | Campos: Name * [Nome *], Category [Categoria]; nos serviços Contact [Contacto], Phone [Telefone], WhatsApp, Email e a caixa «Private: only for people who can edit contacts» [Privado: só para quem pode editar contactos] (caixa de seleção do shadcn); nas emergências Phone * e Order [Ordem]; Notes [Notas] | feito |
 | Save | botão | janela de contacto | Grava; avisa se faltam campos obrigatórios ou se não tem permissão | feito |
 | Archive [Arquivar] | botão | janela de contacto | Só ao editar: pede confirmação numa janela («Archive this contact?…») e tira o contacto da lista | feito |
 | Cancel [Cancelar] / Confirm [Confirmar] | botões | janela de confirmação do Archive | Desiste / arquiva | feito |

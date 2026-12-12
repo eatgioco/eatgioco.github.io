@@ -41,8 +41,8 @@ test("uma só peça de cabeçalho de página, e o cartão nas páginas de entrad
   // A detail page has one level: "[section] › [name ⌄]".
   expect(using(/<PageHeader\b[^>]*?\b(path|here)=/)).toEqual([])
   expect(using(/@\/components\/ui\/card["']/)).toEqual([
+    "areas/contacts/contact-card.tsx", // the contact cards are content, not a page
     "components/entry-card.tsx",
-    "pages/contacts.tsx", // the contact cards are content, not a page
   ])
 })
 
