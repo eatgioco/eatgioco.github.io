@@ -310,6 +310,21 @@ Endereço: `/app/custom-fields` · Quem vê: só administradores · Ficheiro: `w
 | Preview [Pré-visualização] | caixa | janela do campo | Mostra o campo tal como vai aparecer, a mudar enquanto se escreve | feito |
 | Cancel / Save | botões | rodapé da janela | Desiste / grava | feito |
 
+## Área: Owner tools [Ferramentas do dono]
+
+### Map (mapa do OS)
+
+Endereço: `/app/map` · Quem vê: só o dono da plataforma (o Manel); não está em nenhum menu e os clientes nunca o veem · Ficheiros: `web/src/pages/map.tsx`, `web/src/lib/inventory.ts` (lê este inventário em cada publicação), `web/public/map.webmanifest`
+
+| Função | Tipo | Onde está | O que faz | Estado |
+|---|---|---|---|---|
+| Resumo | texto | topo | Quantos itens feitos, à espera, pontas soltas e que saem na troca | feito |
+| Data da publicação | texto | topo | Quando o mapa foi publicado | feito |
+| Legenda | texto | topo | O que quer dizer cada cor | feito |
+| Árvore | lista | página | O OS, as áreas, as páginas, os separadores e as ações, com a cor do estado | feito |
+| Atualização sozinha | ação | — | A cada minuto vai buscar o mapa e só redesenha se mudou | feito |
+| Instalar como app | ação | Chrome | Abre numa janela própria | feito |
+
 ## Área: Old HTML pages [Páginas antigas em HTML]
 
 ### Páginas do OS antigo copiadas para o site novo
