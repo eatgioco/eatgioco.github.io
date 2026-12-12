@@ -2,7 +2,7 @@ import { ChevronsUpDown } from "lucide-react"
 import { useState } from "react"
 
 import { useAccess } from "@/app/access"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import {
   Dialog,
   DialogContent,

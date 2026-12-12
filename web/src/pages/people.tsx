@@ -6,7 +6,6 @@ import {
   ListFilter,
   Mail,
   Plus,
-  RotateCw,
   Search,
   Store,
   TableProperties,
@@ -29,7 +28,7 @@ import {
 import { PersonStatus } from "@/components/person-status"
 import { LoadFailed, Loading } from "@/components/status"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   DropdownMenu,
@@ -547,8 +546,6 @@ function BulkMenu({
       <DropdownMenuContent align="start" className="w-auto">
         {data.can_add &&
           item(Mail, "invite.sendOne", invitable("notInvited"), actions.invite)}
-        {data.can_add &&
-          item(RotateCw, "invite.resend", invitable("invited"), actions.invite)}
         {data.can_edit &&
           item(UserCog, "people.changeRole", others, actions.changeRole)}
         {data.can_edit &&

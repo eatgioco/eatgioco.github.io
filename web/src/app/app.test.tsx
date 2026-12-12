@@ -668,14 +668,8 @@ test("pessoas: colunas, pesquisa, filtros e menu de cada linha", async () => {
   await userEvent.keyboard("{Escape}")
   expect(screen.queryByRole("columnheader", { name: "Lojas" })).toBeNull()
   expect(screen.queryByRole("button", { name: "Ações: Ana" })).toBeNull()
-  expect(await menu("Ações: Rui")).toEqual([
-    "Reenviar convite",
-    "Mudar a função",
-    "Exceções",
-  ])
-  await choose("Reenviar convite")
-  const link = await screen.findByLabelText<HTMLInputElement>("Link do convite")
-  expect(link.value).toMatch(/\/app\/invite#tok$/)
+  // resending and exceptions live only on the person's page
+  expect(await menu("Ações: Rui")).toEqual(["Mudar a função"])
 })
 
 test("pessoas: abre na vista por defeito; quem saiu só aparece com o filtro", async () => {
@@ -865,11 +859,11 @@ async function openPerson(name: string) {
 }
 const tabs = () => screen.getAllByRole("tab").map((e) => e.textContent)
 
-test("pessoa: cabeçalho, aviso do convite, separadores e lápis", async () => {
+test("pessoa: cabeçalho, separadores e lápis", async () => {
   askFirst = true
   await openPerson("Rui")
   screen.getByText("Sala · Todas as lojas")
-  screen.getByText(/^Rui não aceitou · último convite enviado/)
+  expect(screen.queryByText(/não aceitou/)).toBeNull() // only in Login and security
   screen.getByText("3/3")
   expect(
     screen.getByRole<HTMLButtonElement>("button", {
@@ -885,6 +879,7 @@ test("pessoa: cabeçalho, aviso do convite, separadores e lápis", async () => {
     "O que se entrega",
     "Entrada e segurança",
     "Notas",
+    "Permissões",
   ])
   // a pencil: editable, with Cancel and Save
   await userEvent.click(
@@ -928,37 +923,40 @@ test("pessoa: cabeçalho, aviso do convite, separadores e lápis", async () => {
   screen.getByText("Ana · 15/12")
 })
 
-test("pessoa: exceções no ⋯; o que depende de outra vai atrás", async () => {
+test("pessoa: permissões como as da função; o que difere fica assinalado", async () => {
   await openPerson("Rui")
-  await userEvent.click(screen.getByRole("button", { name: "Ações: Rui" }))
-  await userEvent.click(
-    await screen.findByRole("menuitem", { name: "Exceções" })
-  )
-  const d = within(await screen.findByRole("dialog"))
-  d.getByText("Função: Desligado") // the exception he already has
-  await userEvent.click(d.getByRole("button", { name: "Nova exceção" }))
+  expect(await menu("Ações: Rui")).not.toContain("Exceções")
+  await userEvent.keyboard("{Escape}")
+  await userEvent.click(screen.getByRole("tab", { name: "Permissões" }))
+  const panel = within(screen.getByRole("tabpanel"))
+  const differs = () =>
+    panel
+      .getAllByText("Diferente da função")
+      .map((e) => e.closest("li")!.querySelector("label")!.textContent)
+  expect(differs()).toEqual([expect.stringMatching(/^Dar saída a pessoas/)]) // the exception he already has
   expect(
-    (await screen.findAllByRole("menuitem")).map((e) => e.textContent)
-  ).toEqual([
-    "Adicionar pessoas",
-    "Importar pessoas",
-    "Ver dados pessoais",
-    "Editar dados pessoais",
+    panel.getByRole<HTMLButtonElement>("button", { name: "Guardar alterações" })
+      .disabled
+  ).toBe(true)
+  // switching off what depends on it goes too
+  await userEvent.click(
+    panel.getByRole("switch", { name: /^Ver dados pessoais/ })
+  )
+  expect(
+    panel
+      .getByRole("switch", { name: /^Editar dados pessoais/ })
+      .getAttribute("aria-checked")
+  ).toBe("false")
+  await userEvent.click(
+    panel.getByRole("switch", { name: /^Dar saída a pessoas/ })
+  )
+  expect(differs()).toEqual([
+    expect.stringMatching(/^Ver dados pessoais/),
+    expect.stringMatching(/^Editar dados pessoais/),
   ])
   await userEvent.click(
-    screen.getByRole("menuitem", { name: "Ver dados pessoais" })
+    panel.getByRole("button", { name: "Guardar alterações" })
   )
-  await userEvent.click(d.getByRole("button", { name: "Guardar" }))
-  await d.findByText("Escolhe o que a exceção nova dá.")
-  await userEvent.click(d.getByRole("combobox", { name: "Ver dados pessoais" }))
-  expect(
-    (await screen.findAllByRole("option")).map((e) => e.textContent)
-  ).toEqual(["Desligado", "Só dos próprios"])
-  await userEvent.click(screen.getByRole("option", { name: "Desligado" }))
-  await userEvent.click(
-    d.getByRole("button", { name: "Repor: Dar saída a pessoas" })
-  )
-  await userEvent.click(d.getByRole("button", { name: "Guardar" }))
   await waitFor(() =>
     expect(sent("change_access")).toEqual([
       {
@@ -979,19 +977,12 @@ test("pessoa: exceções no ⋯; o que depende de outra vai atrás", async () =>
 
 test("pessoa: quem só tem PIN não recebe o que um PIN não abre; o Administrator dá-se na página", async () => {
   await openPerson("Bishnu")
-  await userEvent.click(screen.getByRole("button", { name: "Ações: Bishnu" }))
-  await userEvent.click(
-    await screen.findByRole("menuitem", { name: "Exceções" })
-  )
-  await userEvent.click(
-    within(await screen.findByRole("dialog")).getByRole("button", {
-      name: "Nova exceção",
-    })
-  )
+  await userEvent.click(screen.getByRole("tab", { name: "Permissões" }))
   expect(
-    (await screen.findAllByRole("menuitem")).map((e) => e.textContent)
-  ).toEqual(["Ver dados pessoais"])
-  await userEvent.keyboard("{Escape}{Escape}")
+    within(screen.getByRole("tabpanel"))
+      .getAllByRole("switch")
+      .map((e) => e.id)
+  ).toEqual(["see_personal_info"])
   // Role with the pencil: the administrator is here, not in Add person
   await userEvent.click(screen.getByRole("button", { name: "Editar: Função" }))
   await userEvent.click(screen.getByRole("combobox", { name: "Função" }))
@@ -1073,7 +1064,6 @@ test("lista: barra das escolhidas, ações e editar em tabela", async () => {
   const items = await screen.findAllByRole("menuitem")
   expect(items.map((e) => e.textContent)).toEqual([
     "Enviar convite",
-    "Reenviar convite",
     "Mudar a função",
     "Juntar a uma loja",
     "Exportar as escolhidas",

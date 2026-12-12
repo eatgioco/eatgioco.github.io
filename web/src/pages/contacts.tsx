@@ -1,9 +1,10 @@
 import { useCallback, useState } from "react"
 
 import { useAccess } from "@/app/access"
+import { PageHeader } from "@/components/page-header"
 import { LoadFailed, Loading } from "@/components/status"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import {
   Card,
   CardContent,
@@ -26,7 +27,12 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/page-tabs"
 import { t, type TextKey } from "@/i18n"
 import { matches, telHref, whatsappHref } from "@/lib/contacts"
 import { supabase } from "@/lib/supabase"
@@ -171,7 +177,7 @@ export function ContactsPage() {
 
   return (
     <>
-      <h1 className="text-lg font-medium">{t("contacts.title")}</h1>
+      <PageHeader title={t("contacts.title")} />
       {failed && <LoadFailed retry={reload} />}
       <Input
         type="search"
@@ -181,22 +187,20 @@ export function ContactsPage() {
         aria-label={t("contacts.search")}
       />
       <Tabs defaultValue="suppliers" className="gap-4">
-        <div className="overflow-x-auto">
-          <TabsList>
-            <TabsTrigger value="suppliers">
-              {t("contacts.suppliers")} ({suppliers.length})
-            </TabsTrigger>
-            <TabsTrigger value="team">
-              {t("contacts.team")} ({people.length})
-            </TabsTrigger>
-            <TabsTrigger value="services">
-              {t("contacts.services")} ({group(SERVICES).length})
-            </TabsTrigger>
-            <TabsTrigger value="emergencies">
-              {t("contacts.emergencies")} ({group(EMERGENCIES).length})
-            </TabsTrigger>
-          </TabsList>
-        </div>
+        <TabsList>
+          <TabsTrigger value="suppliers">
+            {t("contacts.suppliers")} ({suppliers.length})
+          </TabsTrigger>
+          <TabsTrigger value="team">
+            {t("contacts.team")} ({people.length})
+          </TabsTrigger>
+          <TabsTrigger value="services">
+            {t("contacts.services")} ({group(SERVICES).length})
+          </TabsTrigger>
+          <TabsTrigger value="emergencies">
+            {t("contacts.emergencies")} ({group(EMERGENCIES).length})
+          </TabsTrigger>
+        </TabsList>
         <TabsContent value="suppliers">
           <Grid>
             {suppliers.map((s) => (

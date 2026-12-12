@@ -1,7 +1,7 @@
 import { useState } from "react"
 
 import { useAccessChange } from "@/components/access-change"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import {
   Dialog,
   DialogContent,

@@ -12,6 +12,11 @@ export function keepContractTypes(list?: ContractType[]) {
   if (list) ofCompany = list
 }
 
+/** One just added, before the page reloads. */
+export function addContractType(c: ContractType) {
+  ofCompany = [...ofCompany, c]
+}
+
 export function contractOptions(): ContractType[] {
   return [
     ...CONTRACTS.map((c) => ({ id: c, name: t(`contract.${c}` as TextKey) })),

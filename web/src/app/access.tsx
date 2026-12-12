@@ -103,6 +103,12 @@ export function AccessProvider({ children }: { children: React.ReactNode }) {
 export const useAccessState = () => useContext(Context)
 
 /** Only inside the signed-in pages. */
+/** The same, where there may be no session (the invitation page). */
+export function useMaybeAccess() {
+  const s = useContext(Context)
+  return s.status === "ready" ? s.access : undefined
+}
+
 export function useAccess() {
   const s = useContext(Context)
   if (s.status !== "ready") throw new Error("no access")

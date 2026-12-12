@@ -1,5 +1,5 @@
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { t } from "@/i18n"
 
 export function Loading() {

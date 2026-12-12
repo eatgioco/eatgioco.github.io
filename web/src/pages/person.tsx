@@ -10,11 +10,13 @@ import {
   Upload,
 } from "lucide-react"
 import { useState } from "react"
-import { Link, useNavigate, useSearchParams } from "react-router"
+import { useNavigate, useSearchParams } from "react-router"
 
 import { useAccess } from "@/app/access"
 import { useAccessChange } from "@/components/access-change"
 import { FieldInput } from "@/components/field-input"
+import { PageHeader } from "@/components/page-header"
+import { PersonPermissions } from "@/components/person-permissions"
 import {
   PersonMenu,
   usePersonActions,
@@ -23,7 +25,7 @@ import {
 import { LoadFailed, Loading } from "@/components/status"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import {
   Dialog,
   DialogContent,
@@ -39,7 +41,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/page-tabs"
 import { Textarea } from "@/components/ui/textarea"
 import routes from "@/config/routes.json"
 import { t, type TextKey } from "@/i18n"
@@ -108,6 +115,13 @@ function PersonView({
   reload: () => void
 }) {
   const member = org?.members.find((m) => m.id === p.id)
+  // Only who changes access, never their own, and an administrator has everything.
+  const canChange =
+    !!member &&
+    !!org?.can_edit &&
+    !member.is_me &&
+    !member.is_admin &&
+    !!member.role_id
   const own = p.is_me
   const custom = customFields(p.custom_fields)
   const tabs: { id: string; name: TextKey; show: boolean }[] = [
@@ -123,65 +137,56 @@ function PersonView({
       show: true,
     },
     { id: "notes", name: "person.notes", show: !!p.notes },
+    { id: "permissions", name: "person.permissions", show: canChange },
   ]
   return (
     <>
-      {org && <Crumbs p={p} org={org} />}
-      <header className="flex flex-wrap items-center gap-4">
-        <Avatar className="size-16" aria-hidden>
-          <AvatarFallback className="text-xl">
-            {initials(p.name)}
-          </AvatarFallback>
-        </Avatar>
-        <div className="flex flex-1 flex-col gap-1">
-          <h1 className="text-2xl font-semibold">{p.name}</h1>
-          <p className="text-muted-foreground">
-            {[
-              p.role_name ?? t("common.nothing"),
-              p.all_stores
-                ? t("person.allStores")
-                : p.stores.map((s) => s.name).join(", "),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-        </div>
-        {p.can.access && (
-          // Works with part C.
-          <Button variant="outline" disabled>
-            {t("person.enterAs")}
-          </Button>
-        )}
-        {member && org && (
-          <PersonMenu member={member} data={org} actions={actions} outlined />
-        )}
-      </header>
+      <PageHeader
+        path={org && [{ label: t("org.title"), to: "/" + routes.people }]}
+        here={org && <PersonPicker p={p} org={org} />}
+        aside={org && <PersonSteps p={p} org={org} />}
+        lead={
+          <Avatar className="size-16" aria-hidden>
+            <AvatarFallback className="text-xl">
+              {initials(p.name)}
+            </AvatarFallback>
+          </Avatar>
+        }
+        title={p.name}
+        sub={[
+          p.role_name ?? t("common.nothing"),
+          p.all_stores
+            ? t("person.allStores")
+            : p.stores.map((s) => s.name).join(", "),
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        actions={
+          <div className="flex gap-2">
+            {p.can.access && (
+              // Works with part C.
+              <Button variant="outline" disabled>
+                {t("person.enterAs")}
+              </Button>
+            )}
+            {member && org && (
+              <PersonMenu
+                member={member}
+                data={org}
+                actions={actions}
+                outlined
+              />
+            )}
+          </div>
+        }
+      />
       {actions.windows}
-      {p.status === "invited" && p.invite && (
-        <div className="flex flex-wrap items-center gap-4 rounded-lg border p-4">
-          <p className="flex-1">
-            {t("person.notAccepted", {
-              name: p.name.split(" ")[0],
-              sent: dateText(p.invite.sent),
-              expires: dateText(p.invite.expires),
-            })}
-          </p>
-          {p.can.invite && (
-            <Button variant="outline" onClick={() => actions.invite([p])}>
-              {t("invite.resend")}
-            </Button>
-          )}
-        </div>
-      )}
       <Tabs defaultValue="overview" className="gap-6">
-        <TabsList
-          variant="line"
-          className="w-full justify-start overflow-x-auto border-b"
-        >
+        <TabsList>
           {tabs
             .filter((x) => x.show)
             .map((x) => (
-              <TabsTrigger key={x.id} value={x.id} className="flex-none">
+              <TabsTrigger key={x.id} value={x.id}>
                 {t(x.name)}
               </TabsTrigger>
             ))}
@@ -212,6 +217,16 @@ function PersonView({
                 <Security p={p} actions={actions} reload={reload} />
               )}
             </TabsContent>
+            {canChange && member && org && (
+              <TabsContent value="permissions">
+                <PersonPermissions
+                  key={JSON.stringify(member.exceptions ?? {}) + member.role_id}
+                  member={member}
+                  data={org}
+                  reload={reload}
+                />
+              </TabsContent>
+            )}
             <TabsContent value="notes">
               <Notes p={p} reload={reload} />
             </TabsContent>
@@ -223,68 +238,70 @@ function PersonView({
   )
 }
 
-/** Organization › Name ▾, and the previous and next person. */
-function Crumbs({ p, org }: { p: PersonPageData; org: Overview }) {
+function usePeopleList(p: PersonPageData, org: Overview) {
   const go = useNavigate()
   const list = org.members.filter(
     (m) => !m.external && m.status !== "deactivated"
   )
   const at = list.findIndex((m) => m.id === p.id)
-  const to = (id: string) => `/${routes.person}?id=${id}`
-  const step = (n: number) => list[at + n] && go(to(list[at + n].id))
+  const to = (id: string) => go(`/${routes.person}?id=${id}`)
+  return { list, at, to }
+}
+
+/** The last step of the path: the name, to jump to another person. */
+function PersonPicker({ p, org }: { p: PersonPageData; org: Overview }) {
+  const { list, to } = usePeopleList(p, org)
   return (
-    <nav
-      aria-label={t("person.where")}
-      className="flex flex-wrap items-center gap-2"
-    >
-      <Link to={"/" + routes.people} className="text-muted-foreground">
-        {t("org.title")}
-      </Link>
-      <ChevronRight className="size-4 text-muted-foreground" />
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="sm">
-            {p.name}
-            <ChevronDown />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="start"
-          className="max-h-80 w-auto overflow-y-auto"
-        >
-          {list.map((m) => (
-            <DropdownMenuItem key={m.id} onSelect={() => go(to(m.id))}>
-              {m.name}
-            </DropdownMenuItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {at >= 0 && (
-        <div className="ml-auto flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("person.previous")}
-            disabled={at === 0}
-            onClick={() => step(-1)}
-          >
-            <ChevronLeft />
-          </Button>
-          <span className="text-muted-foreground tabular-nums">
-            {at + 1}/{list.length}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={t("person.next")}
-            disabled={at === list.length - 1}
-            onClick={() => step(1)}
-          >
-            <ChevronRight />
-          </Button>
-        </div>
-      )}
-    </nav>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="sm">
+          {p.name}
+          <ChevronDown />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="max-h-80 w-auto overflow-y-auto"
+      >
+        {list.map((m) => (
+          <DropdownMenuItem key={m.id} onSelect={() => to(m.id)}>
+            {m.name}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** The previous and next person. */
+function PersonSteps({ p, org }: { p: PersonPageData; org: Overview }) {
+  const { list, at, to } = usePeopleList(p, org)
+  if (at < 0) return null
+  const step = (n: number) => list[at + n] && to(list[at + n].id)
+  return (
+    <div className="flex items-center gap-1">
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t("person.previous")}
+        disabled={at === 0}
+        onClick={() => step(-1)}
+      >
+        <ChevronLeft />
+      </Button>
+      <span className="text-muted-foreground tabular-nums">
+        {at + 1}/{list.length}
+      </span>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        aria-label={t("person.next")}
+        disabled={at === list.length - 1}
+        onClick={() => step(1)}
+      >
+        <ChevronRight />
+      </Button>
+    </div>
   )
 }
 
@@ -301,7 +318,7 @@ function Details({
   const roles = (org?.roles ?? []).filter(
     (r) => r.key !== ADMINISTRATOR || (p.status === "active" && !p.only_pin)
   )
-  // Changed in the ⋯ menu; here it is only seen.
+  // Changed in the Permissions tab; here it is only seen.
   const exceptions = Object.keys(
     org?.members.find((m) => m.id === p.id)?.exceptions ?? {}
   ).length

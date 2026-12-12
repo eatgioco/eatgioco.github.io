@@ -143,3 +143,11 @@ Peças já decididas (usar sempre estas):
 - Vê a lista de restaurantes, não os dados. Só entra se o restaurante ligar o **acesso do suporte** (desligado de origem). Tudo fica registado.
 
 **F.** Estado do sistema, configuração da empresa e registo de alterações.
+
+## Ronda 3 (12/12/2026)
+
+- Tipos de contrato: sem página nem entrada no menu; "+ Add contract type" no fim da lista "Contract type" (Add person e página da pessoa), só para administradores. Ficam os três de origem.
+- Convite: reenvia-se só na linha "Invitation" de "Login and security" (saiu a faixa do topo, o ⋯ e a barra de ações em lote).
+- Permissões de uma pessoa: separador "Permissions" na página dela, com a mesma lista dos Roles (`components/permission-list.tsx`), marcada com as da função; o que muda fica com "Different from role". Saiu "Exceptions" do ⋯. Referência: Toast e 7shifts.
+- Peças únicas: separadores sublinhados (`components/page-tabs.tsx`), cabeçalho com percurso (`components/page-header.tsx`), botões (`components/button.tsx`). Os Roles e o histórico passaram a usar o percurso "Organization › Roles › …". Testes em `web/src/app/pieces.test.ts`.
+- À espera do Manel (base por decidir): títulos dos cartões de entrada (Sign in, Password, Invitation); tamanhos das janelas; ícone do menu de ações (⋯ e ⋮); texto de gravar ("Save" e "Save changes"); caixas das listas; confirmação com janela do browser nos Contactos.

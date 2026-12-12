@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react"
 
 import { useAccess } from "@/app/access"
-import { BackLink } from "@/components/back-link"
+import { PageHeader } from "@/components/page-header"
 import { LoadFailed, Loading } from "@/components/status"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import {
   Dialog,
   DialogContent,
@@ -167,8 +167,13 @@ export function AccessHistoryPage() {
   )
   return (
     <>
-      <BackLink to={"/" + routes.roles} label={t("roles.title")} />
-      <h1 className="text-lg font-medium">{t("history.title")}</h1>
+      <PageHeader
+        path={[
+          { label: t("org.title"), to: "/" + routes.people },
+          { label: t("roles.title"), to: "/" + routes.roles },
+        ]}
+        title={t("history.title")}
+      />
       <div className="flex flex-wrap gap-2">
         {date("from", "history.from")}
         {date("to", "history.to")}

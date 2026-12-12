@@ -1,9 +1,14 @@
+import { useState } from "react"
+
+import { useMaybeAccess } from "@/app/access"
+import { ContractDialog } from "@/components/contract-dialog"
 import { StoresInput } from "@/components/stores-input"
 import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
   SelectItem,
+  SelectSeparator,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
@@ -13,6 +18,8 @@ import { contractOptions } from "@/lib/contracts"
 import { numberText, type PersonField } from "@/lib/person"
 
 export type Named = { id: string; name: string }
+
+const ADD = "__add_contract_type"
 
 /** The control of one field of a person. The value is always a text. */
 export function FieldInput({
@@ -38,6 +45,8 @@ export function FieldInput({
   flat?: boolean
   autoFocus?: boolean
 }) {
+  const access = useMaybeAccess()
+  const [adding, setAdding] = useState(false)
   if (f.kind === "stores")
     return (
       <StoresInput
@@ -58,20 +67,42 @@ export function FieldInput({
           ? f.custom.options.map((o) => ({ id: o, name: o }))
           : undefined
   const bare = flat ? "w-full rounded-none border-0 shadow-none" : undefined
+  // Only who can add a contract type sees the option.
+  const canAdd = f.kind === "contract" && !!access?.is_admin
   if (options)
     return (
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger id={id} aria-label={label} className={bare}>
-          <SelectValue placeholder={flat ? undefined : t("person.choose")} />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((o) => (
-            <SelectItem key={o.id} value={o.id}>
-              {o.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <>
+        <Select
+          value={value}
+          onValueChange={(v) => (v === ADD ? setAdding(true) : onChange(v))}
+        >
+          <SelectTrigger id={id} aria-label={label} className={bare}>
+            <SelectValue placeholder={flat ? undefined : t("person.choose")} />
+          </SelectTrigger>
+          <SelectContent>
+            {options.map((o) => (
+              <SelectItem key={o.id} value={o.id}>
+                {o.name}
+              </SelectItem>
+            ))}
+            {canAdd && (
+              <>
+                <SelectSeparator />
+                <SelectItem value={ADD}>{t("contracts.addOption")}</SelectItem>
+              </>
+            )}
+          </SelectContent>
+        </Select>
+        {adding && (
+          <ContractDialog
+            onClose={() => setAdding(false)}
+            onSaved={(id) => {
+              setAdding(false)
+              onChange(id)
+            }}
+          />
+        )}
+      </>
     )
   if (f.custom?.type === "long_text" && !flat)
     return (

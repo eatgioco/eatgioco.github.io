@@ -3,7 +3,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router"
 
 import { useAccess } from "@/app/access"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import {
   Dialog,
   DialogContent,

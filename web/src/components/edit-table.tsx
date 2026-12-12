@@ -10,7 +10,9 @@ import { useAccess } from "@/app/access"
 import { useAccessChange } from "@/components/access-change"
 import { FieldInput, type Named } from "@/components/field-input"
 import { LoadFailed, Loading } from "@/components/status"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
+import { PageHeader } from "@/components/page-header"
+import routes from "@/config/routes.json"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -237,24 +239,29 @@ export function EditTable({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-semibold">{t("bulk.edit")}</h1>
-        <span className="flex-1 text-muted-foreground">
-          {t(ids.length === 1 ? "bulk.person" : "bulk.people", {
+      <PageHeader
+        path={[{ label: t("org.title"), to: "/" + routes.people }]}
+        title={t("bulk.edit")}
+        sub={
+          t(ids.length === 1 ? "bulk.person" : "bulk.people", {
             n: ids.length,
-          })}
-          {" · "}
-          {t(changed.length === 1 ? "bulk.change" : "bulk.changes", {
+          }) +
+          " · " +
+          t(changed.length === 1 ? "bulk.change" : "bulk.changes", {
             n: changed.length,
-          })}
-        </span>
-        <Button variant="outline" onClick={onCancel}>
-          {t("common.cancel")}
-        </Button>
-        <Button disabled={busy || changed.length === 0} onClick={save}>
-          {t(busy ? "common.saving" : "roles.save")}
-        </Button>
-      </div>
+          })
+        }
+        actions={
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={onCancel}>
+              {t("common.cancel")}
+            </Button>
+            <Button disabled={busy || changed.length === 0} onClick={save}>
+              {t(busy ? "common.saving" : "roles.save")}
+            </Button>
+          </div>
+        }
+      />
       {dialog}
       {failed && <LoadFailed retry={reload} />}
       {!table && !failed && <Loading />}

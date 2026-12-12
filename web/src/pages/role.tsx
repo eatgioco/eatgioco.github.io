@@ -4,13 +4,13 @@ import { Link, Navigate, useSearchParams } from "react-router"
 
 import { useAccess } from "@/app/access"
 import { useAccessChange } from "@/components/access-change"
-import { BackLink } from "@/components/back-link"
+import { PageHeader } from "@/components/page-header"
 import { MoveDialog } from "@/components/move-dialog"
+import { PermissionList } from "@/components/permission-list"
 import { PersonStatus } from "@/components/person-status"
 import { RoleMenu } from "@/components/role-menu"
 import { LoadFailed, Loading } from "@/components/status"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Dialog,
@@ -35,7 +35,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import {
   Table,
   TableBody,
@@ -44,7 +43,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/page-tabs"
 import routes from "@/config/routes.json"
 import { t, type TextKey } from "@/i18n"
 import { normalize } from "@/lib/contacts"
@@ -52,18 +56,14 @@ import {
   ADMINISTRATOR,
   choicesIn,
   onlyOn,
-  permissionName,
   sameGrants,
   setGrant,
   statusOf,
-  themeName,
   useOverview,
-  valueName,
   VISIBILITIES,
   type Grants,
   type Member,
   type Overview,
-  type Permission,
   type Role,
   type Value,
   type Visibility,
@@ -88,30 +88,31 @@ export function RolePage() {
   const tab = TABS.find((x) => x === params.get("tab")) ?? "employees"
   return (
     <>
-      <BackLink to={"/" + routes.roles} label={t("roles.title")} />
       {failed && <LoadFailed retry={reload} />}
       {!data && !failed && <Loading />}
       {data && role && (
         <div className="flex max-w-3xl flex-col gap-4" key={role.id}>
-          <div className="flex items-center gap-2">
-            <h1 className="text-lg font-medium">{role.name}</h1>
-            <RoleMenu role={role} onChanged={reload} />
-          </div>
+          <PageHeader
+            path={[
+              { label: t("org.title"), to: "/" + routes.people },
+              { label: t("roles.title"), to: "/" + routes.roles },
+            ]}
+            title={role.name}
+            actions={<RoleMenu role={role} onChanged={reload} />}
+          />
           <Tabs
             value={tab}
             onValueChange={(v) =>
               setParams({ id: role.id, tab: v }, { replace: true })
             }
           >
-            <div className="overflow-x-auto">
-              <TabsList>
-                {TABS.map((x) => (
-                  <TabsTrigger key={x} value={x}>
-                    {t(TAB_NAME[x])}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </div>
+            <TabsList>
+              {TABS.map((x) => (
+                <TabsTrigger key={x} value={x}>
+                  {t(TAB_NAME[x])}
+                </TabsTrigger>
+              ))}
+            </TabsList>
             {/* All stay drawn: changing tab loses nothing not yet saved. */}
             <Panel name="employees" tab={tab}>
               <Employees {...{ role, data, reload }} />
@@ -394,62 +395,16 @@ function Permissions({ role, data, reload }: Props) {
   const { send, busy, dialog } = useAccessChange(reload)
   const change = (key: string, v: Value) =>
     setGrants(setGrant(grants, data.catalog, key, v))
-  const row = (p: Permission) => {
-    const choices = choicesIn(p, role)
-    if (choices.length === 0 || (p.admin_only && !fixed)) return null
-    const value = grants[p.key] ?? ""
-    const name = t(permissionName(p.key))
-    return (
-      <li key={p.key} className="flex flex-wrap items-center gap-3 p-3">
-        <label htmlFor={p.key} className="min-w-48 flex-1">
-          {name}{" "}
-          {p.admin_only && (
-            <Badge variant="secondary">{t("roles.sensitive")}</Badge>
-          )}
-        </label>
-        {value &&
-          value !== "on" &&
-          (fixed || choices.length === 1 ? (
-            <span className="text-sm text-muted-foreground">
-              {t(valueName(value, role))}
-            </span>
-          ) : (
-            <Select
-              value={value}
-              onValueChange={(v) => change(p.key, v as Value)}
-            >
-              <SelectTrigger aria-label={`${name}: ${t("roles.forWhom")}`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {choices.map((v) => (
-                  <SelectItem key={v} value={v}>
-                    {t(valueName(v, role))}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ))}
-        <Switch
-          id={p.key}
-          checked={!!value}
-          disabled={fixed}
-          onCheckedChange={(on) => change(p.key, on ? choices[0] : "")}
-        />
-      </li>
-    )
-  }
-  const themes = [...new Set(data.catalog.map((p) => p.theme))]
   return (
     <>
-      {themes.map((theme) => (
-        <section key={theme} className="flex flex-col gap-2">
-          <h2 className="text-sm font-medium">{t(themeName(theme))}</h2>
-          <ul className="flex flex-col divide-y rounded-md border">
-            {data.catalog.filter((p) => p.theme === theme).map(row)}
-          </ul>
-        </section>
-      ))}
+      <PermissionList
+        catalog={data.catalog}
+        role={role}
+        grants={grants}
+        choices={(p) => (p.admin_only && !fixed ? [] : choicesIn(p, role))}
+        change={change}
+        fixed={fixed}
+      />
       {dialog}
       {!fixed && (
         <Button

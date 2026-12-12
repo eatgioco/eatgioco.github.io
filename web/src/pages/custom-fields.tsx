@@ -4,7 +4,8 @@ import { useState } from "react"
 import { useAccess } from "@/app/access"
 import { FieldInput } from "@/components/field-input"
 import { LoadFailed, Loading } from "@/components/status"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
+import { PageHeader } from "@/components/page-header"
 import { Badge } from "@/components/ui/badge"
 import {
   Dialog,
@@ -52,13 +53,15 @@ export function CustomFieldsPage() {
   const [open, setOpen] = useState<CustomField | "new">()
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{t("fields.title")}</h1>
-        <Button onClick={() => setOpen("new")}>
-          <Plus />
-          {t("fields.add")}
-        </Button>
-      </div>
+      <PageHeader
+        title={t("fields.title")}
+        actions={
+          <Button onClick={() => setOpen("new")}>
+            <Plus />
+            {t("fields.add")}
+          </Button>
+        }
+      />
       {failed && <LoadFailed retry={reload} />}
       {!data && !failed && <Loading />}
       {data && (

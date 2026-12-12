@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router"
 
 import { useAccessState } from "@/app/access"
 import { Loading } from "@/components/status"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Field,

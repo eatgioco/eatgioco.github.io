@@ -2,10 +2,9 @@ import { MoreHorizontal } from "lucide-react"
 import { useState } from "react"
 
 import { useAccessChange } from "@/components/access-change"
-import { ExceptionsDialog } from "@/components/exceptions-dialog"
 import { InviteLinks, type Invite } from "@/components/invite-link"
 import { MoveDialog } from "@/components/move-dialog"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import {
   Dialog,
   DialogContent,
@@ -31,7 +30,7 @@ import { t, type TextKey } from "@/i18n"
 import { ADMINISTRATOR, type Member, type Overview } from "@/lib/permissions"
 import { supabase } from "@/lib/supabase"
 
-type Open = { what: "role" | "store" | "exceptions"; members: Member[] }
+type Open = { what: "role" | "store"; members: Member[] }
 
 /** What can be done to one person or to several, and the windows it opens. */
 export function usePersonActions(
@@ -85,14 +84,6 @@ export function usePersonActions(
           onDone={done}
         />
       )}
-      {open?.what === "exceptions" && (
-        <ExceptionsDialog
-          member={open.members[0]}
-          data={data}
-          onClose={close}
-          onDone={done}
-        />
-      )}
       {invites.length > 0 && (
         <InviteLinks invites={invites} onClose={() => setInvites([])} />
       )}
@@ -103,7 +94,6 @@ export function usePersonActions(
     showInvites: setInvites,
     changeRole: (members: Member[]) => setOpen({ what: "role", members }),
     addToStore: (members: Member[]) => setOpen({ what: "store", members }),
-    exceptions: (m: Member) => setOpen({ what: "exceptions", members: [m] }),
     windows,
   }
 }
@@ -122,7 +112,8 @@ export function PersonMenu({
   outlined?: boolean
 }) {
   const access = data.can_edit && !m.is_me
-  if (!m.can_invite && !access) return null
+  const send = m.can_invite && m.status !== "invited"
+  if (!send && !access) return null
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -135,19 +126,15 @@ export function PersonMenu({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-auto">
-        {m.can_invite && (
+        {/* Resending lives only in Login and security. */}
+        {m.can_invite && m.status !== "invited" && (
           <DropdownMenuItem onSelect={() => void actions.invite([m])}>
-            {t(m.status === "invited" ? "invite.resend" : "invite.sendOne")}
+            {t("invite.sendOne")}
           </DropdownMenuItem>
         )}
         {access && (
           <DropdownMenuItem onSelect={() => actions.changeRole([m])}>
             {t("people.changeRole")}
-          </DropdownMenuItem>
-        )}
-        {access && !m.is_admin && (
-          <DropdownMenuItem onSelect={() => actions.exceptions(m)}>
-            {t("person.exceptions")}
           </DropdownMenuItem>
         )}
       </DropdownMenuContent>

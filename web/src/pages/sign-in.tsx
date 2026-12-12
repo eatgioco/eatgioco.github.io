@@ -3,7 +3,7 @@ import { Navigate } from "react-router"
 
 import { useAccessState } from "@/app/access"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Field,
@@ -12,7 +12,12 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/page-tabs"
 import { BASE_PATH } from "@/config/app"
 import routes from "@/config/routes.json"
 import { LanguageSelect } from "@/components/language"

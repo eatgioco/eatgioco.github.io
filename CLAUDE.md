@@ -1,3 +1,27 @@
+# REGRAS DO MANEL PARA O OS NOVO — ler no início de cada trabalho
+
+Valem para o OS novo (pasta `web/`, backhouse-os.pages.dev) e mandam sobre tudo o resto deste ficheiro.
+Cada decisão nova do Manel entra aqui numa linha.
+
+- Produto em inglês; sem identidade GIOCO.
+- Peças = base do shadcn/ui tal como vem; não se desenham peças novas; design só no passo de design, decidido pelo Manel.
+- Não ir além do pedido nem inventar regras, páginas ou opções; menos é mais.
+- Cada ecrã baseia-se em softwares de referência; dizer sempre em quais.
+- Homogeneidade em todo o OS (na mesma secção e entre secções): a mesma coisa usa sempre a mesma peça única. Peças já decididas:
+  separadores sublinhados (`components/page-tabs.tsx`); cabeçalho com percurso (`components/page-header.tsx`);
+  botões (`components/button.tsx`); numa lista, botões da mesma largura e alinhados; janelas de tamanho fixo;
+  "Back" e "Next" juntos à esquerda, por extenso, botão final isolado à direita; ações que ainda não funcionam aparecem
+  inativas; nada de textos de ajuda por baixo de campos ou botões.
+- Se um pedido ou ecrã precisar de algo diferente da base: PARAR e perguntar ao Manel se quer mudar a base para todo o OS.
+  Nunca criar uma variante só para um ecrã.
+- Nunca apagar ficheiros; nunca pagar nada; palavras-passe e chaves mete-as o Manel.
+- Os testes de `web/src/app/pieces.test.ts` garantem as peças únicas e bloqueiam a publicação se falharem.
+- Depois de cada construção: fotografias de TODAS as páginas para o SharePoint "Backhouse OS", em
+  Project › Screenshots › AAAA-MM-DD.
+- Tipos de contrato: os três de origem e "+ Add contract type" no fim da própria lista (sem página própria). (11/12/2026)
+- O convite reenvia-se só na linha "Invitation" de "Login and security". (11/12/2026)
+- Permissões de uma pessoa: separador "Permissions" na página dela, igual ao dos Roles, com o que difere da função assinalado (modelo Toast e 7shifts). (11/12/2026)
+
 # GIOCO OS — contexto para o Claude Code
 
 ## O projecto

@@ -1,7 +1,8 @@
 import { Link } from "react-router"
 
 import { useAccess } from "@/app/access"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { PageHeader } from "@/components/page-header"
+import { Tabs, TabsList, TabsTrigger } from "@/components/page-tabs"
 import routes from "@/config/routes.json"
 import { t } from "@/i18n"
 
@@ -10,14 +11,14 @@ export function Organization({ tab }: { tab: "people" | "roles" }) {
   const access = useAccess()
   return (
     <>
-      <h1 className="text-2xl font-semibold">{t("org.title")}</h1>
+      <PageHeader title={t("org.title")} />
       <Tabs value={tab}>
-        <TabsList variant="line" className="w-full justify-start border-b">
-          <TabsTrigger value="people" className="flex-none" asChild>
+        <TabsList>
+          <TabsTrigger value="people" asChild>
             <Link to={"/" + routes.people}>{t("people.title")}</Link>
           </TabsTrigger>
           {access.is_admin && (
-            <TabsTrigger value="roles" className="flex-none" asChild>
+            <TabsTrigger value="roles" asChild>
               <Link to={"/" + routes.roles}>{t("roles.title")}</Link>
             </TabsTrigger>
           )}

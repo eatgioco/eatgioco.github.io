@@ -2,7 +2,6 @@ import {
   ChevronsUpDown,
   CircleUser,
   ContactRound,
-  FileSignature,
   ListPlus,
   LogOut,
   UserRound,
@@ -13,7 +12,7 @@ import { Link, Navigate, Outlet, useLocation } from "react-router"
 
 import { useAccess, useAccessState, type Access } from "@/app/access"
 import { LanguageMenu } from "@/components/language"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -104,12 +103,6 @@ const MENU: Group[] = [
         to: "/" + routes.customFields,
         label: "fields.title",
         icon: ListPlus,
-        show: (a) => a.is_admin,
-      },
-      {
-        to: "/" + routes.contractTypes,
-        label: "contracts.title",
-        icon: FileSignature,
         show: (a) => a.is_admin,
       },
     ],

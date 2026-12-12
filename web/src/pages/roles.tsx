@@ -6,7 +6,7 @@ import { useAccess } from "@/app/access"
 import { Organization } from "@/components/organization"
 import { RoleMenu, RoleNameDialog } from "@/components/role-menu"
 import { LoadFailed, Loading } from "@/components/status"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import {
   Table,
   TableBody,

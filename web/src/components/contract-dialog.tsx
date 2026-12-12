@@ -1,9 +1,7 @@
-import { Plus } from "lucide-react"
 import { useState } from "react"
 
 import { useAccess } from "@/app/access"
-import { LoadFailed, Loading } from "@/components/status"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import {
   Dialog,
   DialogContent,
@@ -13,69 +11,18 @@ import {
 } from "@/components/ui/dialog"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { t, type TextKey } from "@/i18n"
-import { contractOptions } from "@/lib/contracts"
-import { refusal, useOverview } from "@/lib/permissions"
+import { addContractType } from "@/lib/contracts"
+import { refusal } from "@/lib/permissions"
 import { supabase } from "@/lib/supabase"
 
-// As in Factorial: the list of contract types, and a button to add one.
-export function ContractTypesPage() {
-  const { data, failed, reload } = useOverview(useAccess().company_id)
-  const [open, setOpen] = useState(false)
-  return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold">{t("contracts.title")}</h1>
-        <Button onClick={() => setOpen(true)}>
-          <Plus />
-          {t("contracts.add")}
-        </Button>
-      </div>
-      {failed && <LoadFailed retry={reload} />}
-      {!data && !failed && <Loading />}
-      {data && (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("contracts.name")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {contractOptions().map((c) => (
-              <TableRow key={c.id}>
-                <TableCell className="font-medium">{c.name}</TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      )}
-      {open && (
-        <ContractDialog
-          onClose={() => setOpen(false)}
-          onSaved={() => {
-            setOpen(false)
-            reload()
-          }}
-        />
-      )}
-    </>
-  )
-}
-
-function ContractDialog({
+/** "+ Add contract type" at the end of the list (as in Factorial). */
+export function ContractDialog({
   onClose,
   onSaved,
 }: {
   onClose: () => void
-  onSaved: () => void
+  onSaved: (id: string) => void
 }) {
   const access = useAccess()
   const [name, setName] = useState("")
@@ -83,16 +30,18 @@ function ContractDialog({
   const [busy, setBusy] = useState(false)
   const submit = async (e: React.SubmitEvent) => {
     e.preventDefault()
+    e.stopPropagation()
     if (!name.trim()) return setError("contracts.needsName")
     setBusy(true)
-    const { error } = await supabase.rpc("save_contract_type", {
+    const { data, error } = await supabase.rpc("save_contract_type", {
       p_company: access.company_id,
       p_type: null,
       p_name: name,
     })
     setBusy(false)
     if (error) return setError(refusal(error.message))
-    onSaved()
+    addContractType({ id: data as string, name: name.trim() })
+    onSaved(data as string)
   }
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>

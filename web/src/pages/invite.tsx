@@ -4,7 +4,7 @@ import { useNavigate } from "react-router"
 import { useAccessState } from "@/app/access"
 import { FieldInput } from "@/components/field-input"
 import { LoadFailed, Loading } from "@/components/status"
-import { Button } from "@/components/ui/button"
+import { Button } from "@/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Field,
