@@ -403,4 +403,11 @@ export const en = {
   "permission.documents": "See and upload documents",
   "permission.notes": "See and write notes",
   "permission.record_items": "Record items handed over",
+  "map.summary":
+    "{done} done · {waiting} waiting · {loose} loose ends · {leaves} leave at switch",
+  "map.published": "Published {when}",
+  "map.done": "done",
+  "map.waiting": "waiting",
+  "map.loose": "loose end",
+  "map.leaves": "leaves at switch",
 } as const

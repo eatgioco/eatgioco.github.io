@@ -11,6 +11,7 @@ import { AccessHistoryPage } from "@/pages/access-history"
 import { ContactsPage } from "@/pages/contacts"
 import { CustomFieldsPage } from "@/pages/custom-fields"
 import { InvitePage } from "@/pages/invite"
+import { MapPage } from "@/pages/map"
 import { PasswordPage } from "@/pages/password"
 import { PeoplePage } from "@/pages/people"
 import { PersonPage } from "@/pages/person"
@@ -36,6 +37,7 @@ function Pages() {
         <Route path={routes.signIn} element={<SignInPage />} />
         <Route path={routes.password} element={<PasswordPage />} />
         <Route path={routes.invite} element={<InvitePage />} />
+        <Route path={routes.map} element={<MapPage />} />
         {Object.entries(oldRoutes).map(([from, to]) => (
           <Route
             key={from}

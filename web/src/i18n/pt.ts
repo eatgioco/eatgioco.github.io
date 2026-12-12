@@ -406,4 +406,11 @@ export const pt: Record<TextKey, string> = {
   "permission.documents": "Ver e carregar documentos",
   "permission.notes": "Ver e escrever notas",
   "permission.record_items": "Registar itens entregues",
+  "map.summary":
+    "{done} feitos · {waiting} à espera · {loose} pontas soltas · {leaves} saem na troca",
+  "map.published": "Publicado {when}",
+  "map.done": "feito",
+  "map.waiting": "à espera",
+  "map.loose": "ponta solta",
+  "map.leaves": "sai na troca",
 }

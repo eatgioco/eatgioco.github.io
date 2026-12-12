@@ -43,9 +43,10 @@ import { signOut } from "@/lib/supabase"
 /** Everything behind the sign-in. */
 export function SignedIn() {
   const state = useAccessState()
+  const from = useLocation().pathname + useLocation().search
   if (state.status === "loading") return <Loading />
   if (state.status === "signedOut")
-    return <Navigate to={"/" + routes.signIn} replace />
+    return <Navigate to={"/" + routes.signIn} state={{ from }} replace />
   if (state.status === "failed") return <LoadFailed retry={state.retry} />
   if (state.status === "noAccess")
     return (

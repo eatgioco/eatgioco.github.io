@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Navigate } from "react-router"
+import { Navigate, useLocation } from "react-router"
 
 import { useAccessState } from "@/app/access"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -35,8 +35,10 @@ const ERRORS: Record<string, TextKey> = {
 
 export function SignInPage() {
   const { status } = useAccessState()
+  // Back to the page that sent here (e.g. the map), else the start.
+  const from = (useLocation().state as { from?: string } | null)?.from
   if (status !== "signedOut" && status !== "loading")
-    return <Navigate to="/" replace />
+    return <Navigate to={from ?? "/"} replace />
   return (
     <EntryCard title={t("signIn.title")} after={<LanguageSelect />}>
       <Tabs defaultValue="email" className="gap-4">

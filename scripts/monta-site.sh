@@ -51,6 +51,9 @@ cp -R web/dist "$SAIDA/app"
 for rota in $(node -p "[...Object.values(require('./web/src/config/routes.json')), ...Object.keys(require('./web/src/config/old-routes.json'))].join(' ')"); do
   cp "$SAIDA/app/index.html" "$SAIDA/app/$rota.html"
 done
+# The owner's map can be installed as an app (its own window): only that page has the manifest.
+sed -i.bak 's#</head>#<link rel="manifest" href="/app/map.webmanifest" /></head>#' "$SAIDA/app/map.html" && mv "$SAIDA/app/map.html.bak" "${TMPDIR:-/tmp}/monta-site.bak"
+grep -q 'map.webmanifest' "$SAIDA/app/map.html" && [ -f "$SAIDA/app/map.json" ] || { echo "SEM MAPA: falta map.json ou o manifest" >&2; exit 1; }
 
 # Todos os ficheiros nossos que as páginas carregam têm de estar lá.
 faltam=0

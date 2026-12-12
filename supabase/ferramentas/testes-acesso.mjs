@@ -756,6 +756,13 @@ try {
   await q(`insert into auth.users (id, email) values ($1, 'pin-admin@teste.invalid')`, [U.pinAdmin]);
   await q('update members set pin_user_id = $1 where id = $2', [U.pinAdmin, mAdmin]);
   {
+    const dono = async () => { let r; await como('donoA', async () => { r = (await tenta('select i_own_the_platform() as o')).linhas[0]?.o; }); return r; };
+    const antes = await dono();
+    await q('insert into gioco.platform_owners (user_id) values ($1) on conflict do nothing', [U.donoA]);
+    verifica(antes === false && await dono() === true, '[mapa] só o dono da plataforma vê o mapa');
+    await q('delete from gioco.platform_owners where user_id = $1', [U.donoA]);
+  }
+  {
     const conta = async (amr) => {
       await q(`select set_config('request.jwt.claim.sub', $1, true)`, [U.pinAdmin]);
       await q(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.pinAdmin, amr })]);
