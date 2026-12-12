@@ -69,7 +69,7 @@ export function usePerson(company: string, id: string | null) {
   )
 }
 
-export type Kind =
+type Kind =
   | "text"
   | "email"
   | "tel"

@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState } from "react"
 import { setLanguage, takePicked } from "@/i18n"
 import { supabase } from "@/lib/supabase"
 
-export type Level = "" | "read" | "write"
+type Level = "" | "read" | "write"
 export type Branding = {
   logo_url?: string
   accent?: string

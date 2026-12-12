@@ -3,7 +3,7 @@ import { t, type TextKey } from "@/i18n"
 export type ContractType = { id: string; name: string }
 
 /** The three that come with the OS; the administrator adds others. */
-export const CONTRACTS = ["permanent", "fixed_term", "uncertain_term"] as const
+const CONTRACTS = ["permanent", "fixed_term", "uncertain_term"] as const
 
 let ofCompany: ContractType[] = []
 

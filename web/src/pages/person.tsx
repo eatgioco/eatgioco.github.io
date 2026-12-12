@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router"
 
 import { useAccess } from "@/app/access"
 import { useAccessChange } from "@/areas/organization/access-change"
-import { FieldInput } from "@/areas/organization/field-input"
+import { FieldInput } from "@/components/field-input"
 import { useConfirm } from "@/components/confirm"
 import { PageHeader } from "@/components/page-header"
 import { PersonPermissions } from "@/areas/organization/person-permissions"
@@ -58,7 +58,7 @@ import {
   type PersonPageData,
 } from "@/lib/person"
 import { supabase } from "@/lib/supabase"
-import { PasswordForm } from "@/areas/organization/password-form"
+import { PasswordForm } from "@/components/password-form"
 
 const field = (key: string) => FIELDS.find((f) => f.key === key)!
 

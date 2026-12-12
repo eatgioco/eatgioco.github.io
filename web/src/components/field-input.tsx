@@ -1,8 +1,8 @@
 import { useState } from "react"
 
 import { useMaybeAccess } from "@/app/access"
-import { ContractDialog } from "@/areas/organization/contract-dialog"
-import { StoresInput } from "@/areas/organization/stores-input"
+import { ContractDialog } from "@/components/contract-dialog"
+import { StoresInput } from "@/components/stores-input"
 import { Input } from "@/components/ui/input"
 import {
   Select,

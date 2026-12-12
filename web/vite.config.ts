@@ -31,5 +31,9 @@ export default defineConfig({
       "@": resolve(import.meta.dirname, "./src"),
     },
   },
-  test: { environment: "jsdom", globals: true },
+  test: {
+    environment: "jsdom",
+    globals: true,
+    setupFiles: ["src/app/test-setup.ts"],
+  },
 })

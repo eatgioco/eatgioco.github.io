@@ -6,13 +6,12 @@ import type { ComponentProps } from "react"
 import {
   Dialog,
   DialogContent as BaseContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
 
-export { Dialog, DialogDescription, DialogFooter, DialogHeader, DialogTitle }
+export { Dialog, DialogFooter, DialogHeader, DialogTitle }
 
 const SIZE = {
   small: "max-h-[85svh] overflow-y-auto",

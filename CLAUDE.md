@@ -30,14 +30,24 @@ Cada decisão nova do Manel entra aqui numa linha.
 - Páginas de detalhe: cabeçalho "[secção] › [nome ⌄]"; a secção volta à lista, o nome abre a lista para saltar; sem níveis intermédios. (12/12/2026)
 - Inventário: `docs/inventory.md` tem uma linha por ecrã e por função (botões, separadores, menus, janelas, ações): o que faz e onde está. Atualiza-se em cada trabalho. Quando uma opção sai, escreve-se onde a função continua; nenhuma função desaparece sem ficar escrito. (12/12/2026)
 - Código limpo: uma área só fica fechada sem pontas soltas (opções repetidas, botões sem função, coisas por decidir, código morto, peças duplicadas). O que deixa de se usar vai para `_apagar/`. Antes de dizer que uma área está fechada, revisão do código por um revisor independente (agente novo, que não escreveu o código) e correção do que ele encontrar. Só se passa à área seguinte com a anterior fechada. (12/12/2026)
-- Pastas e nomes do `web/src` (sempre esta lógica, para cada área nova encaixar no sítio certo; nomes de ficheiros em inglês, minúsculas com hífen): (12/12/2026)
-  `pages/<endereço>.tsx` — um ficheiro por endereço de `config/routes.json`, com o mesmo nome;
-  `components/<peça>.tsx` — só as peças únicas de todo o OS (as das regras acima: cabeçalho, separadores, botões, janela, confirmação, menu ⋯, lista, tabela, cartão de entrada, estados);
-  `components/ui/` — o shadcn/ui tal como vem (nenhum ecrã o importa diretamente);
-  `areas/<área>/<parte>.tsx` — o que só uma área usa (ex.: `areas/organization/add-person.tsx`);
-  `lib/<assunto>.ts` — dados e regras sem ecrã (leituras e escritas no Supabase, cálculos);
-  `app/` — o esqueleto (endereços, menu, acessos) e os testes; `config/` — endereços e definições;
+- Princípio do OS, em TODO o software (12/12/2026): Fase 1 "raw" = todas as funcionalidades presentes, na versão simples do shadcn, código limpo e estruturado, sem pontas soltas; Fase 2 = design, sobre uma tela branca sem nada por resolver. Nenhuma função se perde: tudo o que existe está em `docs/inventory.md`, com o sítio onde está e o estado (`feito` · `à espera: motivo` · `ponta solta: motivo` · `sai na troca`).
+- Mapa do software (12/12/2026): `/app/map`, só para o Manel (tabela `gioco.platform_owners`), fora de qualquer menu; gerado do inventário em cada publicação (`web/src/lib/inventory.ts`, chamado pelo `vite.config.ts`). Uma linha do inventário sem estado válido bloqueia a publicação.
+- Estrutura do `web/src` (sempre esta; nomes de ficheiros em inglês, minúsculas com hífen) (12/12/2026):
+  `config/areas.json` — cada área e os seus endereços; cada endereço pertence a uma só área;
+  `pages/<endereço>.tsx` — um ficheiro por endereço de `config/routes.json`, com o mesmo nome (`palavra-passe` → `password.tsx`);
+  `areas/<área>/` — a mesma organização em todas: `<área>.test.tsx` (os testes da área) e as partes que só essa área usa (ex.: `areas/organization/add-person.tsx`). Só as páginas e ficheiros dessa área as importam;
+  `components/<peça>.tsx` — as peças comuns, usadas por mais de uma área ou únicas em todo o OS (cabeçalho, separadores, botões, janela, confirmação, menu ⋯, lista, tabela, filtro, colunas, cartão de entrada, estados, campo de formulário, palavra-passe…); uma peça que passa a servir duas áreas muda-se para aqui;
+  `components/ui/` — o shadcn/ui tal como vem. Quando há peça comum para uma base (separadores, botões, janela, tabela), só essa peça a usa; as outras bases (campo, lista de escolha, menu…) usam-se diretamente;
+  `lib/<assunto>.ts` — dados e regras sem ecrã (leituras e escritas no Supabase, cálculos, o leitor do inventário);
+  `app/` — o esqueleto (endereços, menu, acessos), os testes da moldura (`app.test.tsx`), das peças (`pieces.test.ts`) e o Supabase de ensaio dos testes (`test-kit.tsx`, `test-setup.ts`);
   `i18n/en.ts` e `pt.ts` — textos, chaves `<ecrã-ou-área>.<coisa>`; `theme/tokens.css` — cores e letras.
+- Código limpo, com critérios que se medem; `npm run check` (em `web/`) corre-os todos e a publicação falha se algum falhar (12/12/2026):
+  1. Estrutura fixa: `pieces.test.ts` confirma pastas, nomes, uma página por endereço, cada endereço numa área, cada área com a sua pasta e os seus testes, e as partes de uma área usadas só por ela.
+  2. Zero código não usado: `knip` (`npm run unused`) — ficheiros, exportações, dependências.
+  3. Zero erros de tipos (`tsc -b`, na montagem) e zero avisos do verificador (`eslint --max-warnings 0`).
+  4. Zero peças duplicadas: `pieces.test.ts` confirma que cada peça comum é a única a usar a sua base e que todas as peças comuns são usadas.
+  5. Cada área tem os seus testes: `areas/<área>/<área>.test.tsx`.
+- Revisão independente com rasto (12/12/2026): para fechar uma área, um agente novo (que não escreveu o código) lê o código e o ecrã contra o CLAUDE.md e o inventário, confirma que o inventário corresponde ao código, e escreve `docs/reviews/<área>-<AAAA-MM-DD>.md`. Corrige-se o que ele encontrar e ele confirma no mesmo relatório.
 
 # GIOCO OS — contexto para o Claude Code
 

@@ -68,7 +68,7 @@ export type CustomField = {
   options: string[]
   required: boolean
 }
-export type PeopleView = {
+type PeopleView = {
   id: string
   name: string
   config: object

@@ -2,7 +2,7 @@ import { Plus, X } from "lucide-react"
 import { useState } from "react"
 
 import { useAccess } from "@/app/access"
-import { FieldInput } from "@/areas/organization/field-input"
+import { FieldInput } from "@/components/field-input"
 import { LoadFailed, Loading } from "@/components/status"
 import { ActionsButton } from "@/components/actions-button"
 import { Button } from "@/components/button"

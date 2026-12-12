@@ -9,9 +9,9 @@ import {
 import { useState } from "react"
 
 import { useAccess } from "@/app/access"
-import { FieldInput } from "@/areas/organization/field-input"
+import { FieldInput } from "@/components/field-input"
 import type { Invite } from "@/areas/organization/invite-link"
-import { StoresInput } from "@/areas/organization/stores-input"
+import { StoresInput } from "@/components/stores-input"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/window"

@@ -8,7 +8,7 @@ import { useCallback, useState } from "react"
 
 import { useAccess } from "@/app/access"
 import { useAccessChange } from "@/areas/organization/access-change"
-import { FieldInput, type Named } from "@/areas/organization/field-input"
+import { FieldInput, type Named } from "@/components/field-input"
 import { LoadFailed, Loading } from "@/components/status"
 import { Button } from "@/components/button"
 import { ColumnsMenu } from "@/components/columns-menu"

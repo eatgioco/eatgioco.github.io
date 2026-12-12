@@ -54,7 +54,7 @@ Endereço: `/app/sign-in` · Quem vê: quem ainda não entrou (quem já entrou �
 
 ### Password (escolher palavra-passe)
 
-Endereço: `/app/palavra-passe` · Quem vê: quem chega pelo link do email de convite ou de «I forgot my password»; quem entrou com PIN é mandado para o início · Ficheiros: `web/src/pages/password.tsx`, `web/src/areas/organization/password-form.tsx`
+Endereço: `/app/palavra-passe` · Quem vê: quem chega pelo link do email de convite ou de «I forgot my password»; quem entrou com PIN é mandado para o início · Ficheiros: `web/src/pages/password.tsx`, `web/src/components/password-form.tsx`
 
 | Função | Tipo | Onde está | O que faz | Estado |
 |---|---|---|---|---|
@@ -149,7 +149,7 @@ Endereço: `/app/people` · Quem vê: quem pode ver outras pessoas · Ficheiro: 
 
 ### Add person (janela da lista de pessoas)
 
-Endereço: `/app/people` (janela grande) · Quem vê: quem pode adicionar pessoas · Ficheiro: `web/src/areas/organization/add-person.tsx` (+ `field-input.tsx`, `stores-input.tsx`, `contract-dialog.tsx`)
+Endereço: `/app/people` (janela grande) · Quem vê: quem pode adicionar pessoas · Ficheiro: `web/src/areas/organization/add-person.tsx` (+ `components/field-input.tsx`, `components/stores-input.tsx`, `components/contract-dialog.tsx`)
 
 | Função | Tipo | Onde está | O que faz | Estado |
 |---|---|---|---|---|
@@ -200,7 +200,7 @@ Endereço: `/app/people` (substitui a lista depois de «Edit in table») · Quem
 
 ### Person (página de uma pessoa)
 
-Endereço: `/app/person?id=…` · Quem vê: quem pode ver outras pessoas (cada separador e botão depende do que se pode ver ou mudar dessa pessoa) · Ficheiro: `web/src/pages/person.tsx` (+ `person-permissions.tsx`, `permission-list.tsx`, `person-actions.tsx`, `field-input.tsx`, `access-change.tsx`)
+Endereço: `/app/person?id=…` · Quem vê: quem pode ver outras pessoas (cada separador e botão depende do que se pode ver ou mudar dessa pessoa) · Ficheiro: `web/src/pages/person.tsx` (+ `person-permissions.tsx`, `permission-list.tsx`, `person-actions.tsx`, `components/field-input.tsx`, `access-change.tsx`)
 
 | Função | Tipo | Onde está | O que faz | Estado |
 |---|---|---|---|---|

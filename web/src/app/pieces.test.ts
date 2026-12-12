@@ -92,13 +92,17 @@ test("pastas e nomes: a mesma lógica em todo o OS", async () => {
       "button.tsx",
       "columns-menu.tsx",
       "confirm.tsx",
+      "contract-dialog.tsx",
       "entry-card.tsx",
+      "field-input.tsx",
       "filter-button.tsx",
       "language.tsx",
       "list.tsx",
       "page-header.tsx",
       "page-tabs.tsx",
+      "password-form.tsx",
       "status.tsx",
+      "stores-input.tsx",
       "table.tsx",
       "window.tsx",
     ].sort()
@@ -124,4 +128,57 @@ test("um só botão de filtro e uma só escolha de colunas", () => {
   expect(using(/from "@\/pages\//).filter((f) => f !== "app/app.tsx")).toEqual(
     []
   )
+})
+
+// Each common piece wraps its shadcn/ui base, and only it may use that base.
+const ONLY = {
+  tabs: ["components/page-tabs.tsx"],
+  button: ["components/button.tsx"],
+  dialog: ["components/window.tsx"],
+  table: ["components/table.tsx"],
+  sheet: [] as string[],
+  skeleton: [] as string[],
+  tooltip: ["app/layout.tsx"],
+  sidebar: ["app/layout.tsx"],
+}
+test("cada peça comum é a única a usar a sua base", () => {
+  for (const [base, owners] of Object.entries(ONLY))
+    expect(using(new RegExp(`@/components/ui/${base}["']`)), base).toEqual(
+      owners
+    )
+  // every common piece is used somewhere
+  for (const piece of Object.keys(sources)
+    .map(norm)
+    .filter((f) => /^components\/[^/]+\.tsx$/.test(f))) {
+    const name = piece.replace(/^components\/|\.tsx$/g, "")
+    expect(using(new RegExp(`@/components/${name}["']`)), piece).not.toEqual([])
+  }
+})
+
+// Every area: its pages in config/areas.json, a folder areas/<area>/ with its own tests,
+// and its parts used only by that area.
+const tests = Object.keys(import.meta.glob("../areas/*/*.test.tsx")).map(norm)
+test("cada área tem a sua pasta, os seus testes e as suas peças só para si", async () => {
+  const { default: areas } = await import("@/config/areas.json")
+  const { default: routes } = await import("@/config/routes.json")
+  const listed = Object.values(areas as Record<string, string[]>).flat()
+  expect([...listed].sort()).toEqual(Object.keys(routes).sort())
+  for (const [area, keys] of Object.entries(
+    areas as Record<string, string[]>
+  )) {
+    expect(tests, area).toContain(`areas/${area}/${area}.test.tsx`)
+    const own = keys.map(
+      (k) =>
+        `pages/${(routes as Record<string, string>)[k] === "palavra-passe" ? "password" : (routes as Record<string, string>)[k]}.tsx`
+    )
+    for (const f of using(new RegExp(`@/areas/${area}/`)))
+      expect(
+        f.startsWith(`areas/${area}/`) || own.includes(f),
+        `${f} uses areas/${area}`
+      ).toBe(true)
+  }
+  for (const f of Object.keys(sources)
+    .map(norm)
+    .filter((f) => f.startsWith("areas/")))
+    expect(Object.keys(areas)).toContain(f.split("/")[1])
 })
