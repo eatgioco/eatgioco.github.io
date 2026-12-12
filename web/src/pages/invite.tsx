@@ -165,6 +165,12 @@ export function InvitePage() {
       </Page>
     )
   const i = invitation
+  // Back on the left, the final button alone on the right.
+  const back = i.hr ? (
+    <Button type="button" variant="outline" onClick={() => setStep("hr")}>
+      {t("add.back")}
+    </Button>
+  ) : null
   if (i.hr && step === "hr")
     return (
       <Page heading={t("invite.title", { company: i.company })}>
@@ -189,7 +195,9 @@ export function InvitePage() {
             </Field>
           ))}
           {wrong && <FieldError>{t(wrong)}</FieldError>}
-          <Button type="submit">{t("add.next")}</Button>
+          <Button type="submit" className="self-start">
+            {t("add.next")}
+          </Button>
         </form>
       </Page>
     )
@@ -198,17 +206,9 @@ export function InvitePage() {
       <div className="flex flex-col gap-4">
         <p>{i.name}</p>
         {i.email && <p className="text-muted-foreground">{i.email}</p>}
-        {i.hr && (
-          <Button
-            variant="outline"
-            className="self-start"
-            onClick={() => setStep("hr")}
-          >
-            {t("add.back")}
-          </Button>
-        )}
         {i.email && i.has_account ? (
           <AccountForm
+            back={back}
             email={i.email}
             accept={async () => {
               const { data } = await supabase.auth.getSession()
@@ -224,9 +224,10 @@ export function InvitePage() {
               if (!accepted?.session) return "signIn.unavailable"
             }}
             onSaved={after}
+            back={back}
           />
         ) : (
-          <JustAccept accept={() => accept(i)} onDone={after} />
+          <JustAccept back={back} accept={() => accept(i)} onDone={after} />
         )}
       </div>
     </Page>
@@ -244,10 +245,27 @@ function Page({
 }
 
 /** No email: there is nothing to choose, only the PIN to receive. */
+function Footer({
+  back,
+  children,
+}: {
+  back: React.ReactNode
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      {back ?? <span />}
+      {children}
+    </div>
+  )
+}
+
 function JustAccept({
+  back,
   accept,
   onDone,
 }: {
+  back: React.ReactNode
   accept: () => Promise<TextKey | undefined>
   onDone: () => void
 }) {
@@ -256,28 +274,32 @@ function JustAccept({
   return (
     <>
       {error && <FieldError>{t(error)}</FieldError>}
-      <Button
-        disabled={busy}
-        onClick={async () => {
-          setBusy(true)
-          const refused = await accept()
-          setBusy(false)
-          if (refused) setError(refused)
-          else onDone()
-        }}
-      >
-        {t("invite.accept")}
-      </Button>
+      <Footer back={back}>
+        <Button
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            const refused = await accept()
+            setBusy(false)
+            if (refused) setError(refused)
+            else onDone()
+          }}
+        >
+          {t("invite.accept")}
+        </Button>
+      </Footer>
     </>
   )
 }
 
 /** An email that already has an account: its own password. */
 function AccountForm({
+  back,
   email,
   accept,
   onDone,
 }: {
+  back: React.ReactNode
   email: string
   accept: () => Promise<TextKey | undefined>
   onDone: () => void
@@ -317,9 +339,11 @@ function AccountForm({
           />
         </Field>
         {error && <FieldError>{t(error)}</FieldError>}
-        <Button type="submit" disabled={busy}>
-          {t("invite.accept")}
-        </Button>
+        <Footer back={back}>
+          <Button type="submit" disabled={busy}>
+            {t("invite.accept")}
+          </Button>
+        </Footer>
       </FieldGroup>
     </form>
   )

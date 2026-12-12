@@ -22,6 +22,7 @@ test("entra por email, vê os contactos e a cor da empresa; nunca pede dados ban
   expect(calls.find((c) => c.url.includes("suppliers"))!.url).not.toMatch(
     /iban|bank/
   )
+  await userEvent.click(screen.getByRole("button", { name: "Pesquisar" }))
   await userEvent.type(screen.getByRole("searchbox"), "agua")
   expect(screen.queryByText("Makro")).toBeNull()
   expect(sessions(localStorage)).toBe(1)

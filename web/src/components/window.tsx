@@ -14,7 +14,7 @@ import {
 export { Dialog, DialogFooter, DialogHeader, DialogTitle }
 
 const SIZE = {
-  small: "max-h-[85svh] overflow-y-auto",
+  small: "h-[min(32rem,calc(100svh-2rem))] content-start overflow-y-auto",
   large:
     "flex h-[min(46rem,calc(100svh-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-[min(72rem,calc(100%-2rem))] sm:flex-row",
 }

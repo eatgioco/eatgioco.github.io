@@ -49,6 +49,6 @@ escreve em `docs/audits/open.md` só "Ver relatório privado de segurança" e p�
 
 Faz commit SÓ de `docs/audits/` (`git add docs/audits && git commit`), com a mensagem
 `Auditor: N correções em aberto` e a linha `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`,
-e `git push`. Se o push falhar por haver commits novos, faz `git pull --rebase` e tenta outra vez.
+e `git push origin supabase-migracao`. Se o push falhar por haver commits novos, faz `git pull --rebase origin supabase-migracao` e tenta outra vez.
 Nunca apagues ficheiros (as regras do `CLAUDE.md` valem para ti). A tua resposta final é uma linha:
 `Auditor: sem correções em aberto` ou `Auditor: N correções em aberto`.

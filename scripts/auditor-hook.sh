@@ -3,7 +3,8 @@
 #   auditor-hook.sh push   — depois de um "git push": pede ao Claude que lance o auditor em segundo plano.
 #   auditor-hook.sh inicio — a cada pedido novo: diz quantas correções do auditor estão em aberto.
 cd "$(dirname "$0")/.." || exit 0
-ABERTAS=$(grep -c '^| [^O-]' docs/audits/open.md 2>/dev/null); ABERTAS=${ABERTAS:-0}
+# Linhas da tabela depois da linha |---|---|---| (a do cabeçalho «| O quê |» não conta).
+ABERTAS=$(awk '/^\|---/{t=1;next} t&&/^\| /{n++} END{print n+0}' docs/audits/open.md 2>/dev/null); ABERTAS=${ABERTAS:-0}
 
 if [ "$1" = "inicio" ]; then
   [ "$ABERTAS" -gt 0 ] || exit 0

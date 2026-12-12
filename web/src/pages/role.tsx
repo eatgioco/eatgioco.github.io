@@ -5,10 +5,10 @@ import { Link, Navigate, useSearchParams } from "react-router"
 import { useAccess } from "@/app/access"
 import { useAccessChange } from "@/areas/organization/access-change"
 import { PageHeader } from "@/components/page-header"
+import { Search } from "@/components/search"
 import { MoveDialog } from "@/areas/organization/move-dialog"
 import { PermissionList } from "@/areas/organization/permission-list"
 import { PersonStatus } from "@/areas/organization/person-status"
-import { RoleMenu } from "@/areas/organization/role-menu"
 import { List } from "@/components/list"
 import { LoadFailed, Loading } from "@/components/status"
 import { ActionsButton } from "@/components/actions-button"
@@ -27,7 +27,6 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu"
 import { Field, FieldError, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import {
   Select,
@@ -52,7 +51,7 @@ import {
 } from "@/components/page-tabs"
 import routes from "@/config/routes.json"
 import { t, type TextKey } from "@/i18n"
-import { normalize } from "@/lib/contacts"
+import { normalize } from "@/lib/text"
 import {
   ADMINISTRATOR,
   choicesIn,
@@ -99,7 +98,6 @@ export function RolePage() {
               to: (id) => `/${routes.role}?id=${id}`,
             }}
             title={role.name}
-            actions={<RoleMenu role={role} onChanged={reload} />}
           />
           <Tabs
             value={tab}
@@ -177,8 +175,8 @@ function People({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>{t("people.name")}</TableHead>
-          <TableHead>{t("people.status")}</TableHead>
+          <TableHead>{t("people.employee")}</TableHead>
+          <TableHead>{t("people.access")}</TableHead>
           {menu && <TableHead />}
         </TableRow>
       </TableHeader>
@@ -225,10 +223,12 @@ function Employees({ role, data, reload }: Props) {
   return (
     <>
       {others.length > 0 && (
-        <Button className="self-end" onClick={() => setAdding(true)}>
-          <Plus />
-          {t("role.add")}
-        </Button>
+        <div className="flex flex-wrap justify-end gap-2">
+          <Button onClick={() => setAdding(true)}>
+            <Plus />
+            {t("role.add")}
+          </Button>
+        </div>
       )}
       <People
         people={data.members.filter(
@@ -241,7 +241,7 @@ function Employees({ role, data, reload }: Props) {
               <ActionsButton label={`${t("people.actions")}: ${m.name}`} />
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setMoving(m)}>
-                  {t("role.move")}
+                  {t("people.changeRole")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -260,7 +260,7 @@ function Employees({ role, data, reload }: Props) {
       {moving && (
         <MoveDialog
           members={[moving]}
-          heading="role.move"
+          heading="people.changeRole"
           roles={data.roles.filter(
             (r) =>
               r.id !== role.id &&
@@ -307,13 +307,10 @@ function AddDialog({
           <DialogTitle>{t("role.add")}</DialogTitle>
         </DialogHeader>
         <div className="flex flex-wrap gap-2">
-          <Input
-            type="search"
-            className="w-full sm:flex-1"
-            aria-label={t("people.search")}
-            placeholder={t("people.search")}
+          <Search
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={setSearch}
+            label={t("people.search")}
           />
           <Select value={from} onValueChange={setFrom}>
             <SelectTrigger aria-label={t("person.role")}>

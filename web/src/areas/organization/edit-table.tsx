@@ -12,6 +12,7 @@ import { FieldInput, type Named } from "@/components/field-input"
 import { LoadFailed, Loading } from "@/components/status"
 import { Button } from "@/components/button"
 import { ColumnsMenu } from "@/components/columns-menu"
+import { useConfirm } from "@/components/confirm"
 import { FilterButton } from "@/components/filter-button"
 import { PageHeader } from "@/components/page-header"
 import {
@@ -40,7 +41,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { t, type TextKey } from "@/i18n"
-import { normalize } from "@/lib/contacts"
+import { normalize } from "@/lib/text"
 import {
   ADMINISTRATOR,
   type CustomField,
@@ -202,6 +203,13 @@ export function EditTable({
         ?.closest<HTMLElement>("[data-row]")?.dataset.row ?? NaN
     )
 
+  const confirm = useConfirm()
+  // Leaving with changes not saved asks first.
+  const leave = () =>
+    changed.length === 0
+      ? onCancel()
+      : confirm.ask(t("bulk.leaveUnsaved"), onCancel, "bulk.discard")
+
   const save = () =>
     void send({
       bulk: true,
@@ -244,7 +252,14 @@ export function EditTable({
   return (
     <>
       <PageHeader
-        section={{ label: t("org.title"), to: "/" + routes.people }}
+        section={{
+          label: t("org.title"),
+          to: "/" + routes.people,
+          onClick: (e) => {
+            e.preventDefault()
+            leave()
+          },
+        }}
         title={t("bulk.edit")}
         sub={
           t(ids.length === 1 ? "bulk.person" : "bulk.people", {
@@ -257,7 +272,7 @@ export function EditTable({
         }
         actions={
           <div className="flex gap-2">
-            <Button variant="outline" onClick={onCancel}>
+            <Button variant="outline" onClick={leave}>
               {t("common.cancel")}
             </Button>
             <Button disabled={busy || changed.length === 0} onClick={save}>
@@ -267,6 +282,7 @@ export function EditTable({
         }
       />
       {dialog}
+      {confirm.dialog}
       {failed && <LoadFailed retry={reload} />}
       {!table && !failed && <Loading />}
       {table && (

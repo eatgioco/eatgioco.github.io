@@ -1,11 +1,4 @@
-import {
-  Clock,
-  Mail,
-  MessageCircle,
-  Plus,
-  X,
-  type LucideIcon,
-} from "lucide-react"
+import { Plus, X } from "lucide-react"
 import { useState } from "react"
 
 import { useAccess } from "@/app/access"
@@ -22,6 +15,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import {
   Select,
   SelectContent,
@@ -73,10 +67,8 @@ const isAgreement = (key: string) =>
 /** Two columns. */
 const TWO = "grid gap-x-6 gap-y-5 sm:grid-cols-2"
 const WHO_FILLS = ["person", "me", "later"] as const
-const WAYS = ["email", "whatsapp", "none"] as const
+const WAYS = ["email", "link", "none"] as const
 type Way = (typeof WAYS)[number]
-
-const ICON = { email: Mail, whatsapp: MessageCircle, none: Clock }
 
 export function AddPerson({
   data,
@@ -118,20 +110,19 @@ export function AddPerson({
   const roles = data.roles.filter((r) => r.can_give)
   const role = roles.find((r) => r.id === roleId)
   const others = data.members.filter(
-    (m) => !m.external && !m.is_admin && roles.some((r) => r.id === m.role_id)
+    (m) =>
+      !m.external &&
+      !m.is_admin &&
+      m.status !== "deactivated" &&
+      roles.some((r) => r.id === m.role_id)
   )
 
-  // The invitation goes where there is a contact; with none, not yet.
+  // No email is sent yet (no mailbox): the email invitation is inactive.
+  // The link goes to whoever has a contact; with none, not yet.
   const possible = (w: Way) =>
-    w === "none" || !!(w === "email" ? form.email : form.phone).trim()
+    w === "none" || (w === "link" && !!(form.email.trim() || form.phone.trim()))
   const way: Way =
-    picked && possible(picked)
-      ? picked
-      : possible("email")
-        ? "email"
-        : possible("whatsapp")
-          ? "whatsapp"
-          : "none"
+    picked && possible(picked) ? picked : possible("link") ? "link" : "none"
 
   // Only what differs from the role, and is possible in it.
   const ofRole = (key: string): Value => role?.grants?.[key] ?? ""
@@ -204,13 +195,17 @@ export function AddPerson({
       const why = refusal(error.message)
       const key = error.message.replace("invalid_", "")
       return stop(
-        isHr(key)
-          ? "hr"
-          : isAgreement(key)
-            ? "agreement"
-            : why.startsWith("add.")
-              ? "general"
-              : section,
+        // the code of the database says where the error is
+        ["invalid_field", "needs_field"].includes(error.message) &&
+          sections.includes("custom")
+          ? "custom"
+          : isHr(key)
+            ? "hr"
+            : isAgreement(key)
+              ? "agreement"
+              : why.startsWith("add.")
+                ? "general"
+                : section,
         why
       )
     }
@@ -438,13 +433,11 @@ export function AddPerson({
     access: () => (
       <Choice
         name={t("add.access")}
-        stacked
         value={way}
         onChange={(w) => setPicked(w as Way)}
         options={WAYS.map((w) => ({
           id: w,
           name: `add.access.${w}`,
-          icon: ICON[w],
           disabled: !possible(w),
         }))}
       />
@@ -519,49 +512,26 @@ export function AddPerson({
   )
 }
 
-/** One of a few, as buttons. */
+/** One of a few: the RadioGroup of shadcn/ui, as everywhere in the OS. */
 function Choice({
   name,
-  stacked,
   value,
   onChange,
   options,
 }: {
   name: string
-  stacked?: boolean
   value: string
   onChange: (v: string) => void
-  options: {
-    id: string
-    name: TextKey
-    icon?: LucideIcon
-    disabled?: boolean
-  }[]
+  options: { id: string; name: TextKey; disabled?: boolean }[]
 }) {
   return (
-    <div
-      role="group"
-      aria-label={name}
-      className={
-        stacked ? "flex max-w-md flex-col gap-3" : "grid gap-3 sm:grid-cols-3"
-      }
-    >
+    <RadioGroup aria-label={name} value={value} onValueChange={onChange}>
       {options.map((o) => (
-        <Button
-          key={o.id}
-          variant={o.id === value ? "secondary" : "outline"}
-          aria-pressed={o.id === value}
-          disabled={o.disabled}
-          className={
-            "h-auto min-h-10 whitespace-normal aria-pressed:ring-2 aria-pressed:ring-ring " +
-            (stacked ? "justify-start" : "")
-          }
-          onClick={() => onChange(o.id)}
-        >
-          {o.icon && <o.icon />}
+        <label key={o.id} className="flex items-center gap-2">
+          <RadioGroupItem value={o.id} disabled={o.disabled} />
           {t(o.name)}
-        </Button>
+        </label>
       ))}
-    </div>
+    </RadioGroup>
   )
 }

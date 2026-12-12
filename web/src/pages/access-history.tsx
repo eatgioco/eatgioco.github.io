@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react"
 
 import { useAccess } from "@/app/access"
+import { FilterButton } from "@/components/filter-button"
 import { PageHeader } from "@/components/page-header"
 import { LoadFailed, Loading } from "@/components/status"
 import { Button } from "@/components/button"
 import {
   Dialog,
   DialogContent,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/window"
@@ -49,6 +51,7 @@ const KINDS = [
   "stores_changed",
   "activated",
   "deactivated",
+  "email_changed",
 ] as const
 type State = {
   name?: string
@@ -56,6 +59,7 @@ type State = {
   visibility?: Visibility
   names?: string[]
   all_stores?: boolean
+  email?: string
 }
 type Row = {
   id: number
@@ -129,7 +133,7 @@ export function AccessHistoryPage() {
       () => setFailed(true)
     )
   const date = (key: "from" | "to", label: TextKey) => (
-    <Field className="w-auto">
+    <Field>
       <FieldLabel htmlFor={key}>{t(label)}</FieldLabel>
       <Input
         id={key}
@@ -145,7 +149,7 @@ export function AccessHistoryPage() {
     any: TextKey,
     options: { id: string; name: string }[]
   ) => (
-    <Field className="w-auto">
+    <Field>
       <FieldLabel htmlFor={key}>{t(label)}</FieldLabel>
       <Select
         value={filters[key]}
@@ -171,7 +175,11 @@ export function AccessHistoryPage() {
         section={{ label: t("org.title"), to: "/" + routes.roles }}
         title={t("history.title")}
       />
-      <div className="flex flex-wrap gap-2">
+      <FilterButton
+        count={
+          Object.values(filters).filter((v) => v !== "" && v !== ANY).length
+        }
+      >
         {date("from", "history.from")}
         {date("to", "history.to")}
         {list("role", "person.role", "people.anyRole", data?.roles ?? [])}
@@ -187,7 +195,7 @@ export function AccessHistoryPage() {
           "history.anyKind",
           KINDS.map((k) => ({ id: k, name: t(`historyKind.${k}`) }))
         )}
-      </div>
+      </FilterButton>
       {failed && <LoadFailed retry={() => setTurn(turn + 1)} />}
       {!rows && !failed && <Loading />}
       {rows && (
@@ -249,6 +257,7 @@ export function AccessHistoryPage() {
               <Side heading="history.before" state={open.before} />
               <Side heading="history.after" state={open.after} />
             </div>
+            <DialogFooter showCloseButton />
           </DialogContent>
         )}
       </Dialog>
@@ -267,6 +276,8 @@ function Side({ heading, state }: { heading: TextKey; state: State | null }) {
   const lines = state
     ? [
         state.name,
+        "email" in state &&
+          `${t("person.field.email")}: ${state.email || t("common.nothing")}`,
         state.visibility &&
           `${t("visibility.title")}: ${t(`visibility.${state.visibility}`)}` +
             (names ? ` (${names})` : ""),

@@ -53,15 +53,13 @@ export function CustomFieldsPage() {
   const [open, setOpen] = useState<CustomField | "new">()
   return (
     <>
-      <PageHeader
-        title={t("fields.title")}
-        actions={
-          <Button onClick={() => setOpen("new")}>
-            <Plus />
-            {t("fields.add")}
-          </Button>
-        }
-      />
+      <PageHeader title={t("fields.title")} />
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button onClick={() => setOpen("new")}>
+          <Plus />
+          {t("fields.add")}
+        </Button>
+      </div>
       {failed && <LoadFailed retry={reload} />}
       {!data && !failed && <Loading />}
       {data && (
@@ -209,13 +207,15 @@ function FieldDialog({
                 {options.map((o) => (
                   <Badge key={o} variant="secondary" className="gap-1">
                     {o}
-                    <button
+                    <Button
                       type="button"
+                      variant="ghost"
+                      size="icon-xs"
                       aria-label={`${t("fields.removeOption")}: ${o}`}
                       onClick={() => setOptions(options.filter((x) => x !== o))}
                     >
-                      <X className="size-3" />
-                    </button>
+                      <X />
+                    </Button>
                   </Badge>
                 ))}
               </div>

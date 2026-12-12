@@ -170,6 +170,7 @@ export const overview = {
   ],
 }
 let askFirst = false
+let contactsRefuse = false
 /** What person_page answers: one's own without an id. */
 const personOf = (id: string | null) => {
   const m = overview.members.find((x) => (id ? x.id === id : x.is_me))!
@@ -227,6 +228,7 @@ beforeEach(() => {
   calls = []
   role = "manager"
   askFirst = false
+  contactsRefuse = false
   companyLanguage = "pt"
   myLanguage = null
   setLanguage("pt")
@@ -409,8 +411,28 @@ beforeEach(() => {
                 sort_order: 1,
                 data: {},
               },
+              {
+                id: "k3",
+                group_name: "servicos",
+                name: "Canalizador",
+                category: null,
+                phone: "910000000",
+                sort_order: null,
+                data: { privado: true },
+              },
+              {
+                id: "k4",
+                group_name: "servicos",
+                name: "Antigo",
+                category: null,
+                phone: null,
+                sort_order: null,
+                data: { arquivado: true },
+              },
             ])
-          : json(201, [{ id: "k2" }])
+          : contactsRefuse
+            ? json(403, { code: "42501", message: "denied" })
+            : json(201, [{ id: "k2" }])
       throw new Error("unexpected " + url)
     }
   )
@@ -494,6 +516,7 @@ export function setMock(p: {
   companyLanguage?: string
   myLanguage?: string | null
   askFirst?: boolean
+  contactsRefuse?: boolean
 }) {
   if (p.role !== undefined) role = p.role
   if (p.pinAnswer !== undefined) pinAnswer = p.pinAnswer
@@ -501,4 +524,5 @@ export function setMock(p: {
   if (p.companyLanguage !== undefined) companyLanguage = p.companyLanguage
   if (p.myLanguage !== undefined) myLanguage = p.myLanguage
   if (p.askFirst !== undefined) askFirst = p.askFirst
+  if (p.contactsRefuse !== undefined) contactsRefuse = p.contactsRefuse
 }

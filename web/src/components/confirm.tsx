@@ -41,8 +41,15 @@ export function useConfirm() {
             disabled={busy}
             onClick={async () => {
               setBusy(true)
-              const refused = await asked.yes()
-              setBusy(false)
+              let refused: void | TextKey | undefined
+              try {
+                refused = await asked.yes()
+              } catch {
+                refused = "error.save"
+              } finally {
+                // whatever happens, the button never stays stuck
+                setBusy(false)
+              }
               if (refused) setError(refused)
               else close()
             }}

@@ -1,3 +1,4 @@
+import { ActionsButton } from "@/components/actions-button"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/button"
 import {
@@ -8,6 +9,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu"
 import { t, type TextKey } from "@/i18n"
 import { telHref, whatsappHref } from "@/lib/contacts"
 
@@ -31,7 +37,9 @@ export function ContactCard(props: {
   phone?: string | null
   email?: string | null
   whatsapp?: string | null
+  /** The ⋯ at the end, only for who edits contacts. */
   onEdit?: () => void
+  onArchive?: () => void
 }) {
   const whatsapp = props.whatsapp ? whatsappHref(props.whatsapp) : undefined
   return (
@@ -81,9 +89,23 @@ export function ContactCard(props: {
             </Button>
           )}
           {props.onEdit && (
-            <Button variant="ghost" onClick={props.onEdit}>
-              {t("common.edit")}
-            </Button>
+            <DropdownMenu>
+              <div className="ml-auto">
+                <ActionsButton
+                  label={`${t("people.actions")}: ${props.name}`}
+                />
+              </div>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={props.onEdit}>
+                  {t("common.edit")}
+                </DropdownMenuItem>
+                {props.onArchive && (
+                  <DropdownMenuItem onSelect={props.onArchive}>
+                    {t("contacts.archive")}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </CardFooter>
       )}

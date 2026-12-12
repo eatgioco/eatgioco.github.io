@@ -694,7 +694,10 @@ try {
       verifica(!(await um(mGestor, { gross_pay: '9999' })).ok && (await pag(mGestor)).linhas[0].p.notes === null, '[página] …nem o seu próprio ordenado, e não vê notas sobre si');
       const i = (await tenta(`select hand_item($1, ' Chave ') as id`, [mAna])).linhas[0].id;
       verifica((await tenta('select return_item($1)', [i])).ok && !(await tenta('select return_item($1)', [i])).ok, '[itens] entregar e devolver, uma vez');
-      verifica((await tenta(`select add_note($1, 'Boa semana')`, [mAna])).ok && !(await tenta(`select add_note($1, ' ')`, [mAna])).ok && !(await tenta(`select add_note($1, 'X')`, [mFora])).ok && !(await tenta(`select hand_item($1, 'X')`, [mFora])).ok, '[notas] escreve sobre os das suas lojas');
+      verifica(!(await tenta(`select hand_item($1, 'X', current_date + 5)`, [mAna])).ok, '[itens] não se entrega no futuro');
+      const i2 = (await tenta(`select hand_item($1, 'Farda', current_date - 3) as id`, [mAna])).linhas[0].id;
+      verifica(!(await tenta('select return_item($1, current_date - 5)', [i2])).ok && !(await tenta('select return_item($1, current_date + 5)', [i2])).ok && (await tenta('select return_item($1, current_date - 1)', [i2])).ok, '[itens] não se devolve antes de entregar nem no futuro');
+      verifica(!!i2 && (await tenta(`select add_note($1, 'Boa semana')`, [mAna])).ok && !(await tenta(`select add_note($1, ' ')`, [mAna])).ok && !(await tenta(`select add_note($1, 'X')`, [mFora])).ok && !(await tenta(`select hand_item($1, 'X')`, [mFora])).ok, '[notas] escreve sobre os das suas lojas');
       const t = (await tenta('select people_table($1, $2) as t', [E.A, [mAna, mFora, mAdmin]])).linhas[0].t;
       verifica(t.people.length === 1 && t.people[0].id === mAna, '[tabela] só recebe quem pode editar');
       verifica(!(await grava([{ member: mAna, fields: { address: 'Rua' } }, { member: mFora, fields: { address: 'Rua' } }], true)).ok && (await pag(mAna)).linhas[0].p.fields.address === '', '[tabela] ou grava tudo ou não grava nada');
@@ -736,6 +739,7 @@ try {
       const pin = (await tenta('select new_pin($1) as p', [mAna])).linhas[0]?.p;
       verifica(/^[0-9]{6}$/.test(pin ?? '') && !(await tenta('select new_pin($1)', [mAdmin])).ok, '[PIN] o administrador dá um PIN novo (o seu muda-o na sua página)');
       verifica((await um(mAna, { email: ' Novo.Ana@Teste.invalid ' })).ok && (await dono('select email from auth.users where id = $1', [U.ana]))[0].email === 'novo.ana@teste.invalid', '[email] muda também o email com que se entra');
+      verifica((await dono(`select before ->> 'email' as a, after ->> 'email' as d from gioco.access_history where kind = 'email_changed' and member_id = $1`, [mAna])).some((h) => h.d === 'novo.ana@teste.invalid'), '[email] a mudança fica no histórico de acessos');
       verifica(!(await um(mAna, { email: 'gestor@teste.invalid' })).ok && !(await um(mAna, { email: '' })).ok && !(await um(mAna, { email: 'x' })).ok && !(await um(mAdmin, { email: 'y@y.pt' })).ok, '[email] não um já usado, vazio ou inválido, nem o seu');
       const nova = { first_name: 'Rita', last_name: 'Página', email: '', phone: '912000111', role: r.employee, stores: [L.A], hr_by: 'person', invite: true, details: { gross_pay: '1100', contract_type: 'fixed_term' },
         custom: Object.fromEntries((await tenta(`select id, options, type from custom_fields where company_id = '${E.A}' and required and voided_at is null`)).linhas.map((f) => [f.id, f.type === 'choice' ? f.options[0] : 'x'])) };
@@ -749,6 +753,11 @@ try {
       verifica(fim.status === 'ok' && (await pag(j.linhas[0].r.id)).linhas[0].p.fields.nif === '245678901', '[convite] a pessoa preenche a ficha de RH ao aceitar');
       await passa('ana');
       verifica((await tenta('select invite_accept($1, null, null)', ['x'])).ok === false, '[convite] …e ninguém o faz pela API');
+    });
+    // Mudar o email de outra pessoa (com que ela entra) é só de administradores, mesmo com a permissão.
+    await q(`insert into grants (company_id, role_id, permission, value) values ($1, $2, 'edit_profile_email', 'company')`, [E.A, rGestor]);
+    await como('gestor', async () => {
+      verifica(!(await pag(mAna)).linhas[0].p.can.email && !(await um(mAna, { email: 'roubo@teste.invalid' })).ok, '[email] quem não é administrador não muda o email de outra pessoa');
     });
   }
   // PIN de alguém com tudo: nunca chega às áreas sensíveis

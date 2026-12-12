@@ -101,6 +101,7 @@ test("pastas e nomes: a mesma lógica em todo o OS", async () => {
       "page-header.tsx",
       "page-tabs.tsx",
       "password-form.tsx",
+      "search.tsx",
       "status.tsx",
       "stores-input.tsx",
       "table.tsx",
@@ -112,13 +113,22 @@ test("pastas e nomes: a mesma lógica em todo o OS", async () => {
   const pages = names
     .filter((f) => /^pages\/[^/]+\.tsx$/.test(f))
     .map((f) => f.replace(/^pages\/|\.tsx$/g, ""))
+  const file = (route: string) =>
+    route === "palavra-passe" ? "password" : route
   for (const page of pages)
-    expect(Object.values(routes as Record<string, string>)).toContain(
-      page === "password" ? "palavra-passe" : page
+    expect(Object.values(routes as Record<string, string>).map(file)).toContain(
+      page
     )
+  // …and the other way: every address has its own page file
+  for (const route of Object.values(routes as Record<string, string>))
+    expect(pages, route).toContain(file(route))
   // file names: English, lower case with hyphens
   for (const f of names)
     expect(f).toMatch(/^[a-z0-9/-]+(\.test)?\.(ts|tsx|json|css)$/)
+})
+
+test("uma só peça de pesquisa", () => {
+  expect(using(/type="search"/)).toEqual(["components/search.tsx"])
 })
 
 test("um só botão de filtro e uma só escolha de colunas", () => {

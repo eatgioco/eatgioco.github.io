@@ -1,7 +1,8 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { useNavigate } from "react-router"
 
 import { Button } from "@/components/button"
+import { DialogFooter } from "@/components/window"
 import {
   Field,
   FieldError,
@@ -14,13 +15,19 @@ import { supabase } from "@/lib/supabase"
 
 const MIN = 10
 
-/** before: what has to work first (an error code when it did not). */
+/** before: what has to work first (an error code when it did not).
+ * onCancel: inside a window, with the footer of every window (Cancel + Save).
+ * back: one step of several; Back on the left, the final button alone on the right. */
 export function PasswordForm({
   before,
   onSaved,
+  onCancel,
+  back,
 }: {
   before?: () => Promise<TextKey | undefined>
   onSaved?: () => void
+  onCancel?: () => void
+  back?: ReactNode
 }) {
   const navigate = useNavigate()
   const [first, setFirst] = useState("")
@@ -77,9 +84,27 @@ export function PasswordForm({
           />
         </Field>
         {error && <FieldError>{t(error, { min: MIN })}</FieldError>}
-        <Button type="submit" disabled={busy}>
-          {t(busy ? "common.saving" : "common.save")}
-        </Button>
+        {onCancel ? (
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onCancel}>
+              {t("common.cancel")}
+            </Button>
+            <Button type="submit" disabled={busy}>
+              {t(busy ? "common.saving" : "common.save")}
+            </Button>
+          </DialogFooter>
+        ) : back !== undefined ? (
+          <div className="flex items-center justify-between gap-2">
+            {back ?? <span />}
+            <Button type="submit" disabled={busy}>
+              {t(busy ? "common.saving" : "common.save")}
+            </Button>
+          </div>
+        ) : (
+          <Button type="submit" disabled={busy}>
+            {t(busy ? "common.saving" : "common.save")}
+          </Button>
+        )}
       </FieldGroup>
     </form>
   )

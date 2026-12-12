@@ -1,13 +1,7 @@
 // Contacts: the reading of the three sources and the rules carried over from the old page.
+import { locale, type TextKey } from "@/i18n"
 import { supabase } from "@/lib/supabase"
-
-/** Lower case, without accents: how names are compared in searches. */
-export function normalize(s: unknown) {
-  return String(s ?? "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-}
+import { normalize } from "@/lib/text"
 
 export function matches(term: string, fields: unknown[]) {
   const wanted = normalize(term.trim())
@@ -57,6 +51,8 @@ type ContactData = {
   whatsapp?: string
   notas?: string
   privado?: boolean
+  /** Archived in the old system: not shown, as the old page did. */
+  arquivado?: boolean | string
 }
 export type Contact = {
   id: string
@@ -94,14 +90,39 @@ export async function loadContacts(company: string) {
   const error = suppliers.error ?? people.error ?? contacts.error
   if (error) throw error
   const byName = (a: { name: string }, b: { name: string }) =>
-    a.name.localeCompare(b.name, "pt")
+    a.name.localeCompare(b.name, locale())
   return {
     suppliers: (suppliers.data as Supplier[]).sort(
       (a, b) => Number(!!b.favorite) - Number(!!a.favorite) || byName(a, b)
     ),
     people: (people.data as Person[]).sort(byName),
-    contacts: (contacts.data as Contact[]).sort(
-      (a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999) || byName(a, b)
-    ),
+    contacts: (contacts.data as Contact[])
+      .filter((c) => String(c.data?.arquivado) !== "true")
+      .sort(
+        (a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999) || byName(a, b)
+      ),
   }
+}
+
+/** No row back means the rules of the database refused it. */
+export const refusalOf = (
+  error: { code?: string } | null,
+  rows: unknown[] | null
+): TextKey | undefined =>
+  error
+    ? error.code === "42501"
+      ? "error.forbidden"
+      : "error.save"
+    : rows?.length
+      ? undefined
+      : "error.forbidden"
+
+/** Archiving keeps the contact (voided_at), never deletes it. */
+export async function archiveContact(id: string): Promise<TextKey | undefined> {
+  const { data, error } = await supabase
+    .from("contacts")
+    .update({ voided_at: new Date().toISOString() })
+    .eq("id", id)
+    .select("id")
+  return refusalOf(error, data)
 }

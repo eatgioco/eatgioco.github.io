@@ -3,7 +3,7 @@
 // the name opens the list to jump to another item of it. No levels in between.
 // No screen writes its own <h1> (pieces.test.ts).
 import { ChevronDown, ChevronRight } from "lucide-react"
-import type { ReactNode } from "react"
+import type { MouseEvent, ReactNode } from "react"
 import { Link, useNavigate } from "react-router"
 
 import { Button } from "@/components/button"
@@ -25,8 +25,8 @@ export function PageHeader({
   sub,
   actions,
 }: {
-  /** The list this page belongs to. */
-  section?: { label: string; to: string }
+  /** The list this page belongs to. onClick may stop the way back (unsaved changes). */
+  section?: { label: string; to: string; onClick?: (e: MouseEvent) => void }
   /** The other items of that list, and where each one opens. */
   jump?: { items: Item[]; to: (id: string) => string }
   /** Before the title (a picture). */
@@ -45,7 +45,11 @@ export function PageHeader({
           aria-label={t("person.where")}
           className="flex flex-wrap items-center gap-2"
         >
-          <Link to={section.to} className="text-muted-foreground">
+          <Link
+            to={section.to}
+            onClick={section.onClick}
+            className="text-muted-foreground"
+          >
             {section.label}
           </Link>
           <ChevronRight className="size-4 text-muted-foreground" />

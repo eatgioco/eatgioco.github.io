@@ -1,7 +1,6 @@
 import { useState } from "react"
 
 import { Button } from "@/components/button"
-import { useConfirm } from "@/components/confirm"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   Field,
@@ -17,19 +16,36 @@ import {
   DialogTitle,
 } from "@/components/window"
 import { t, type TextKey } from "@/i18n"
-import { type Contact, SERVICES } from "@/lib/contacts"
+import { type Contact, refusalOf, SERVICES } from "@/lib/contacts"
 import { supabase } from "@/lib/supabase"
 
-/** New service, new emergency or edit a contact; archive inside. */
+/** The longest each field may be. */
+const MAX = {
+  name: 120,
+  category: 80,
+  contact: 120,
+  phone: 30,
+  whatsapp: 200,
+  email: 200,
+  notes: 2000,
+  order: 4,
+}
+
+/** New service, new emergency or edit a contact. Archiving is in the ⋯ of the card. */
 export function ContactDialog({
   company,
   group,
   contact,
+  nextOrder,
+  onClose,
   onDone,
 }: {
   company: string
   group: string
   contact?: Contact
+  /** The number after the last one, for a new emergency. */
+  nextOrder: number
+  onClose: () => void
   onDone: () => void
 }) {
   const isService = group === SERVICES
@@ -41,7 +57,11 @@ export function ContactDialog({
     whatsapp: contact?.data.whatsapp ?? "",
     email: contact?.email ?? "",
     notes: contact?.data.notas ?? "",
-    order: contact?.sort_order?.toString() ?? "",
+    order: contact
+      ? (contact.sort_order?.toString() ?? "")
+      : isService
+        ? ""
+        : String(nextOrder),
     isPrivate: !!contact?.data.privado,
   })
   const [error, setError] = useState<TextKey>()
@@ -62,35 +82,34 @@ export function ContactDialog({
           .insert({ ...values, company_id: company, group_name: group })
           .select("id")
     setBusy(false)
-    // no row back = the database rules refused it
-    if (error || !data?.length)
-      return setError(
-        error && error.code !== "42501" ? "error.save" : "error.forbidden"
-      )
+    const refused = refusalOf(error, data)
+    if (refused) return setError(refused)
     onDone()
   }
 
-  const { ask, dialog: confirmDialog } = useConfirm()
   const submit = (e: React.SubmitEvent) => {
     e.preventDefault()
     const clean = (s: string) => s.trim() || null
     if (!clean(form.name) || (!isService && !clean(form.phone)))
       return setError("common.required")
+    if (!isService && form.order.trim() && !/^\d+$/.test(form.order.trim()))
+      return setError("contacts.invalidOrder")
     const data: Record<string, unknown> = { ...contact?.data }
     if (isService) {
       data.contacto = form.contact.trim()
-      data.whatsapp = form.whatsapp.trim()
       data.privado = form.isPrivate
     }
+    data.whatsapp = form.whatsapp.trim()
     data.notas = form.notes.trim()
     return write({
       name: form.name.trim(),
       category: clean(form.category),
       phone: clean(form.phone),
+      email: clean(form.email),
       data,
       ...(isService
-        ? { email: clean(form.email) }
-        : { sort_order: form.order ? Number(form.order) : null }),
+        ? {}
+        : { sort_order: form.order.trim() ? Number(form.order) : null }),
     })
   }
 
@@ -105,15 +124,23 @@ export function ContactDialog({
         id={key}
         type={type}
         autoComplete="off"
+        maxLength={MAX[key]}
+        inputMode={key === "order" ? "numeric" : undefined}
         value={form[key]}
-        onChange={(e) => set({ [key]: e.target.value })}
+        onChange={(e) =>
+          set({
+            [key]:
+              key === "order"
+                ? e.target.value.replace(/\D/g, "")
+                : e.target.value,
+          })
+        }
       />
     </Field>
   )
 
   return (
     <DialogContent>
-      {confirmDialog}
       <form onSubmit={submit} className="contents">
         <DialogHeader>
           <DialogTitle>
@@ -135,9 +162,9 @@ export function ContactDialog({
             isService ? "contacts.phone" : "contacts.phoneRequired",
             "tel"
           )}
-          {isService && field("whatsapp", "contacts.whatsappField")}
-          {isService && field("email", "contacts.email", "email")}
-          {!isService && field("order", "contacts.order", "number")}
+          {field("whatsapp", "contacts.whatsappField")}
+          {field("email", "contacts.email", "email")}
+          {!isService && field("order", "contacts.order")}
           {field("notes", "contacts.notes")}
           {isService && (
             <Field orientation="horizontal">
@@ -147,28 +174,16 @@ export function ContactDialog({
                 onCheckedChange={(v) => set({ isPrivate: v === true })}
               />
               <FieldLabel htmlFor="isPrivate">
-                {t("contacts.privateField")}
+                {t("contacts.private")}
               </FieldLabel>
             </Field>
           )}
           {error && <FieldError>{t(error)}</FieldError>}
         </FieldGroup>
         <DialogFooter>
-          {contact && (
-            <Button
-              type="button"
-              variant="ghost"
-              disabled={busy}
-              onClick={() =>
-                ask(
-                  t("contacts.archiveConfirm"),
-                  () => void write({ voided_at: new Date().toISOString() })
-                )
-              }
-            >
-              {t("contacts.archive")}
-            </Button>
-          )}
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
           <Button type="submit" disabled={busy}>
             {t(busy ? "common.saving" : "common.save")}
           </Button>

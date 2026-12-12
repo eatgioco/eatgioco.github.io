@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react"
 import { useCallback, useState } from "react"
 
 import { useAccess } from "@/app/access"
@@ -6,7 +7,8 @@ import { ContactDialog } from "@/areas/contacts/contact-dialog"
 import { Button } from "@/components/button"
 import { PageHeader } from "@/components/page-header"
 import { LoadFailed, Loading } from "@/components/status"
-import { Input } from "@/components/ui/input"
+import { useConfirm } from "@/components/confirm"
+import { Search } from "@/components/search"
 import { Dialog } from "@/components/window"
 import {
   Tabs,
@@ -16,6 +18,7 @@ import {
 } from "@/components/page-tabs"
 import { t } from "@/i18n"
 import {
+  archiveContact,
   type Contact,
   EMERGENCIES,
   loadContacts,
@@ -32,7 +35,9 @@ export function ContactsPage() {
     useCallback(() => loadContacts(company), [company])
   )
   const [term, setTerm] = useState("")
+  const [tab, setTab] = useState("suppliers")
   const [editing, setEditing] = useState<{ group: string; contact?: Contact }>()
+  const confirm = useConfirm()
 
   if (!data) return failed ? <LoadFailed retry={reload} /> : <Loading />
 
@@ -40,24 +45,32 @@ export function ContactsPage() {
     matches(term, [s.name, ...(s.categories ?? []), s.contact, s.products])
   )
   const people = data.people.filter((p) => matches(term, [p.name, p.job_title]))
-  const group = (g: string) =>
+  // Private contacts only for who edits them (the database rules say the same).
+  const inGroup = (g: string) =>
     data.contacts.filter(
-      (c) =>
-        c.group_name === g &&
-        matches(term, [c.name, c.category, c.data.contacto])
+      (c) => c.group_name === g && (canEdit || !c.data.privado)
     )
+  const group = (g: string) =>
+    inGroup(g).filter((c) =>
+      matches(term, [c.name, c.category, c.data.contacto])
+    )
+  const nextOrder =
+    Math.max(0, ...inGroup(EMERGENCIES).map((c) => c.sort_order ?? 0)) + 1
+  const archive = (c: Contact) =>
+    confirm.ask(
+      t("contacts.archiveConfirm"),
+      async () => {
+        const refused = await archiveContact(c.id)
+        if (!refused) reload()
+        return refused
+      },
+      "contacts.archive"
+    )
+  const newIn =
+    tab === "services" ? SERVICES : tab === "emergencies" ? EMERGENCIES : null
 
   const contactCards = (g: string) => (
     <>
-      {canEdit && (
-        <Button
-          variant="outline"
-          className="mb-4"
-          onClick={() => setEditing({ group: g })}
-        >
-          {t(g === SERVICES ? "contacts.newService" : "contacts.newEmergency")}
-        </Button>
-      )}
       <Grid>
         {group(g).map((c) => (
           <ContactCard
@@ -77,6 +90,7 @@ export function ContactsPage() {
             onEdit={
               canEdit ? () => setEditing({ group: g, contact: c }) : undefined
             }
+            onArchive={canEdit ? () => archive(c) : undefined}
           />
         ))}
       </Grid>
@@ -87,14 +101,21 @@ export function ContactsPage() {
     <>
       <PageHeader title={t("contacts.title")} />
       {failed && <LoadFailed retry={reload} />}
-      <Input
-        type="search"
-        value={term}
-        onChange={(e) => setTerm(e.target.value)}
-        placeholder={t("contacts.search")}
-        aria-label={t("contacts.search")}
-      />
-      <Tabs defaultValue="suppliers" className="gap-4">
+      {confirm.dialog}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        <Search value={term} onChange={setTerm} label={t("contacts.search")} />
+        {canEdit && newIn && (
+          <Button onClick={() => setEditing({ group: newIn })}>
+            <Plus />
+            {t(
+              newIn === SERVICES
+                ? "contacts.newService"
+                : "contacts.newEmergency"
+            )}
+          </Button>
+        )}
+      </div>
+      <Tabs value={tab} onValueChange={setTab} className="gap-4">
         <TabsList>
           <TabsTrigger value="suppliers">
             {t("contacts.suppliers")} ({suppliers.length})
@@ -165,6 +186,8 @@ export function ContactsPage() {
             company={company}
             group={editing.group}
             contact={editing.contact}
+            nextOrder={nextOrder}
+            onClose={() => setEditing(undefined)}
             onDone={() => (setEditing(undefined), reload())}
           />
         )}

@@ -1,10 +1,8 @@
 import {
   Ban,
-  ChevronDown,
   Download,
   Mail,
   Plus,
-  Search,
   Store,
   TableProperties,
   UserCog,
@@ -27,7 +25,9 @@ import { PersonStatus } from "@/areas/organization/person-status"
 import { LoadFailed, Loading } from "@/components/status"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/button"
+import { ActionsButton } from "@/components/actions-button"
 import { ColumnsMenu } from "@/components/columns-menu"
+import { Search } from "@/components/search"
 import { FilterButton } from "@/components/filter-button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -35,10 +35,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Field, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
@@ -56,7 +54,7 @@ import {
 } from "@/components/table"
 import routes from "@/config/routes.json"
 import { locale, t, type TextKey } from "@/i18n"
-import { normalize } from "@/lib/contacts"
+import { normalize } from "@/lib/text"
 import { downloadCsv } from "@/lib/csv"
 import {
   INACTIVE,
@@ -124,7 +122,6 @@ export function PeoplePage() {
   const [changed, setChanged] = useState<Config>()
   const [chosen, setChosen] = useState<string[]>([])
   const [adding, setAdding] = useState(false)
-  const [searching, setSearching] = useState(false)
   // Editing belongs to the address it started on: "Organization" in its header
   // opens the list again.
   const here = useLocation().key
@@ -276,27 +273,11 @@ export function PeoplePage() {
               onChanged={reload}
             />
             <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-              {searching || search ? (
-                <Input
-                  type="search"
-                  className="w-full sm:w-64"
-                  aria-label={t("people.search")}
-                  placeholder={t("people.search")}
-                  autoFocus
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  onBlur={() => setSearching(false)}
-                />
-              ) : (
-                <Button
-                  variant="outline"
-                  size="icon"
-                  aria-label={t("people.searchOpen")}
-                  onClick={() => setSearching(true)}
-                >
-                  <Search />
-                </Button>
-              )}
+              <Search
+                value={search}
+                onChange={setSearch}
+                label={t("people.search")}
+              />
               <ColumnsMenu
                 groups={[
                   {
@@ -484,8 +465,8 @@ function BulkMenu({
 }) {
   const invitable = (s: Member["status"]) =>
     picked.filter((m) => m.can_invite && m.status === s)
-  // Nobody changes their own access.
-  const others = picked.filter((m) => !m.is_me)
+  // Only who can be changed: never oneself, an administrator or someone of outside.
+  const others = picked.filter((m) => !m.is_me && !m.is_admin && !m.external)
   const item = (
     Icon: LucideIcon,
     label: TextKey,
@@ -502,12 +483,7 @@ function BulkMenu({
   )
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button variant="outline">
-          {t("people.actions")}
-          <ChevronDown />
-        </Button>
-      </DropdownMenuTrigger>
+      <ActionsButton label={t("people.actions")} />
       <DropdownMenuContent align="start" className="w-auto">
         {data.can_add &&
           item(Mail, "invite.sendOne", invitable("notInvited"), actions.invite)}

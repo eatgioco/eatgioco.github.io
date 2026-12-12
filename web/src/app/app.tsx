@@ -12,6 +12,7 @@ import { ContactsPage } from "@/pages/contacts"
 import { CustomFieldsPage } from "@/pages/custom-fields"
 import { InvitePage } from "@/pages/invite"
 import { MapPage } from "@/pages/map"
+import { MyPage } from "@/pages/my-page"
 import { PasswordPage } from "@/pages/password"
 import { PeoplePage } from "@/pages/people"
 import { PersonPage } from "@/pages/person"
@@ -47,7 +48,7 @@ function Pages() {
         ))}
         <Route element={<SignedIn />}>
           <Route path={routes.contacts} element={<ContactsPage />} />
-          <Route path={routes.myPage} element={<PersonPage mine />} />
+          <Route path={routes.myPage} element={<MyPage />} />
           <Route element={<Only to={(a) => a.is_admin} />}>
             <Route path={routes.roles} element={<RolesPage />} />
             <Route path={routes.customFields} element={<CustomFieldsPage />} />

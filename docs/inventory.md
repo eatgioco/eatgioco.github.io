@@ -2,7 +2,7 @@
 
 Atualizado em cada trabalho. Nada sai do OS sem uma linha na secção «Removidas».
 
-Atualizado: 12/12/2026 (revisão independente)
+Atualizado: 12/12/2026 (correções das revisões independentes e do auditor)
 
 Estrutura (o mapa em `/app/map` é gerado daqui em cada publicação, nunca à mão): `## Área: …` → `### página` → linhas.
 Numa página, as linhas do tipo «separador» viram ramos e as linhas cuja coluna «Onde está» nomeia esse separador ficam dentro dele.
@@ -72,8 +72,8 @@ Endereço: `/app/invite#código` · Quem vê: quem abre o link de um convite (n�
 | Aviso «This invitation is no longer valid» [Este convite já não é válido] | aviso | cartão | Quando o convite já não serve | feito |
 | Try again | botão | cartão | Quando falhou a ligação; volta a abrir o convite | feito |
 | Passo «HR details» [Ficha de RH] | formulário | cartão | Só se quem convidou escolheu «a pessoa preenche»: nº de identificação, NIF, NISS, IBAN, morada, contacto de emergência | feito |
-| Next [Seguinte] | botão | passo HR details | Passa ao passo de aceitar | feito |
-| Back [Anterior] | botão | passo de aceitar | Volta à ficha de RH. Só se houver ficha de RH | feito |
+| Next [Seguinte] | botão | passo HR details, à esquerda | Passa ao passo de aceitar | feito |
+| Back [Anterior] | botão | passo de aceitar, à esquerda | Volta à ficha de RH. Só se houver ficha de RH; o botão final (Save / Accept invitation) fica isolado à direita | feito |
 | Password + Accept invitation [Aceitar convite] | campo + botão | passo de aceitar | Só se o email já tem conta: entra com a palavra-passe dessa conta e aceita | feito |
 | New password / Repeat the password + Save | campos + botão | passo de aceitar | Só se tem email e ainda não tem conta: escolhe a palavra-passe e aceita | feito |
 | Accept invitation | botão | passo de aceitar | Só se não tem email (só PIN): aceita | feito |
@@ -88,22 +88,27 @@ Endereço: `/app/contacts` · Quem vê: todos os que entraram · Ficheiros: `web
 
 | Função | Tipo | Onde está | O que faz | Estado |
 |---|---|---|---|---|
-| Search by name, category or job [Pesquisar por nome, categoria ou função] | campo de pesquisa | topo | Filtra os quatro separadores ao mesmo tempo; os números nos separadores acompanham | feito |
+| Search [Pesquisar] (lupa) + «Search by name, category or job» [Pesquisar por nome, categoria ou função] | botão + campo | barra de cima, à direita (a mesma peça da lista de pessoas, `components/search.tsx`) | Abre o campo e filtra os quatro separadores ao mesmo tempo; os números nos separadores acompanham | feito |
+| New service [Novo serviço] / New emergency [Nova emergência] | botão | barra de cima, à direita (no mesmo sítio do «Add person»); muda com o separador aberto (Services / Emergencies) | Abre a janela para criar um serviço / uma emergência. Só para quem pode editar contactos | à espera: decisão de quem edita contactos |
 | Suppliers [Fornecedores] (n) | separador | topo | Cartões dos fornecedores, favoritos primeiro. Só leitura | feito |
 | Team [Equipa] (n) | separador | topo | Cartões das pessoas ativas da equipa. Só leitura | ponta solta: lê a lista antiga de pessoas (tabela `people`, vinda do Firebase), não as pessoas da Organization |
-| Services [Serviços] (n) | separador | topo | Cartões dos serviços | feito |
-| Emergencies [Emergências] (n) | separador | topo | Cartões das emergências | feito |
+| Services [Serviços] (n) | separador | topo | Cartões dos serviços. Os privados só aparecem a quem edita contactos; os arquivados no sistema antigo (`arquivado`) nunca aparecem | feito |
+| Emergencies [Emergências] (n) | separador | topo | Cartões das emergências, pela ordem | feito |
+| Quem vê os contactos | regra | — | Hoje só administradores veem a página com dados (a base de dados só deixa ler a quem tem Fornecedores) | à espera: hoje só administradores veem os contactos — abrir aos outros espera pela decisão de quem vê/edita |
+| Campos dos fornecedores | regra | cartão de fornecedor | Hoje o cartão mostra nome, categoria, contacto, telefone, email de encomendas e WhatsApp | à espera: prazo, mínimo, condições de pagamento e plataforma de encomenda dos fornecedores — o Manel decide se voltam aqui ou na área Fornecedores |
+| Linha «Orders» [Encomendas] | texto | cartão de fornecedor | Mostra o email de encomendas | feito |
 | Favourite [Favorito] / Private [Privado] | etiqueta | cartão | Marca um fornecedor favorito / um serviço privado | feito |
 | Call [Ligar] | botão | cartão | Abre a chamada para o telefone. Só se houver telefone | feito |
 | Email | botão | cartão | Abre o email (nos fornecedores, o email de encomendas). Só se houver email | feito |
-| WhatsApp | botão | cartão | Abre o WhatsApp numa janela nova. Só se houver número de WhatsApp | feito |
-| Edit [Editar] | botão | cartão de serviço ou emergência | Abre a janela «Edit contact». Só para quem pode editar contactos (fornecedores em escrita) | à espera: o Manel decide quem edita contactos (hoje segue a permissão de escrita de Fornecedores, como na base de dados) |
-| New service [Novo serviço] | botão | separador Services | Abre a janela para criar um serviço. Só para quem pode editar contactos | à espera: o Manel decide quem edita contactos (hoje segue a permissão de escrita de Fornecedores, como na base de dados) |
-| New emergency [Nova emergência] | botão | separador Emergencies | Abre a janela para criar uma emergência. Só para quem pode editar contactos | à espera: o Manel decide quem edita contactos (hoje segue a permissão de escrita de Fornecedores, como na base de dados) |
-| Janela New service / New emergency / Edit contact [Editar contacto] | janela | — | Campos: Name * [Nome *], Category [Categoria]; nos serviços Contact [Contacto], Phone [Telefone], WhatsApp, Email e a caixa «Private: only for people who can edit contacts» [Privado: só para quem pode editar contactos] (caixa de seleção do shadcn); nas emergências Phone * e Order [Ordem]; Notes [Notas] | feito |
-| Save | botão | janela de contacto | Grava; avisa se faltam campos obrigatórios ou se não tem permissão | feito |
-| Archive [Arquivar] | botão | janela de contacto | Só ao editar: pede confirmação numa janela («Archive this contact?…») e tira o contacto da lista | feito |
-| Cancel [Cancelar] / Confirm [Confirmar] | botões | janela de confirmação do Archive | Desiste / arquiva | feito |
+| WhatsApp | botão | cartão | Abre o WhatsApp numa janela nova. Só se o número de WhatsApp for válido (senão o botão não aparece) | feito |
+| «No contacts to show.» [Sem contactos para mostrar.] | aviso | cada separador vazio | Quando não há contactos (ou a pesquisa não encontra nenhum) | feito |
+| Erro ao carregar + Try again [Tentar de novo] | aviso + botão | em vez dos separadores | Quando não foi possível ler os contactos; volta a tentar | feito |
+| ⋯ | menu | fim do cartão de serviço ou emergência | Menu do contacto (Edit, Archive). Só para quem pode editar contactos | à espera: decisão de quem edita contactos |
+| Edit [Editar] | item de menu | ⋯ do cartão | Abre a janela «Edit contact» [Editar contacto] | feito |
+| Archive [Arquivar] | item de menu + janela | ⋯ do cartão | Pergunta numa janela do OS («Archive this contact?…»), espera pela resposta da base de dados e só então tira o contacto da lista; se não for possível mostra o erro na mesma janela | feito |
+| Cancel [Cancelar] / Archive | botões | janela de confirmação do Archive | Desiste / arquiva | feito |
+| Janela New service / New emergency / Edit contact | janela | — | Campos (todos com tamanho máximo): Name * [Nome *], Category [Categoria]; nos serviços Contact [Contacto] e Phone [Telefone]; nas emergências Phone * e Order [Ordem] (só números inteiros; num contacto novo já vem o número a seguir ao último); em todos WhatsApp, Email e Notes [Notas]; nos serviços a caixa Private [Privado] (caixa de seleção do shadcn) | feito |
+| Cancel / Save | botões | rodapé da janela de contacto | Desiste / grava; avisa se faltam campos obrigatórios, se a ordem não é um número inteiro ou se não tem permissão | feito |
 
 ## Área: Administrator [Administrador]
 
@@ -121,24 +126,24 @@ Endereço: `/app/people` · Quem vê: quem pode ver outras pessoas · Ficheiro: 
 | Save as new view [Guardar como vista nova] | item de menu + janela | menu View | Abre a janela com o Name [Nome] da vista, Cancel e Save; grava os filtros e colunas atuais | feito |
 | Set as default view [Pôr como vista por defeito] | item de menu | menu View | Torna a vista aberta a vista com que todos começam. Só quem pode editar pessoas, e só se a vista aberta ainda não é a por defeito | feito |
 | Delete view [Apagar vista] | item de menu | menu View | Pergunta «Delete the view …?» numa janela do OS e, se sim, apaga a vista aberta e volta a «All people». Só nas vistas da própria pessoa (a vista por defeito só quem pode editar pessoas) | feito |
-| Search [Pesquisar] (lupa) | botão + campo | barra de cima, à direita | Abre o campo «Search by name» [Pesquisar por nome] e filtra a lista | feito |
+| Search [Pesquisar] (lupa) | botão + campo | barra de cima, à direita | Abre o campo «Search by name» [Pesquisar por nome] e filtra a lista (peça única `components/search.tsx`, a mesma de Contacts e de Add employees) | feito |
 | Columns [Colunas] | menu | barra de cima | Liga e desliga as colunas Role, Stores, Hired [Entrada], Access status | feito |
 | Export data [Exportar dados] | botão | barra de cima | Descarrega a lista à vista (com as colunas à vista) numa folha de cálculo. Só quem pode exportar | feito |
 | Add person [Adicionar pessoa] | botão | barra de cima | Abre a janela Add person (ver secção própria). Só quem pode adicionar pessoas | feito |
 | Caixa de escolha de cada linha / Select all [Escolher todas] | caixas | primeira coluna | Escolhe pessoas; mostra a faixa de ações em massa | feito |
 | Faixa «n selected» [n escolhidas] | faixa | por cima da tabela | Aparece com pelo menos uma pessoa escolhida | feito |
 | Edit in table [Editar em tabela] | botão | faixa das escolhidas | Abre a edição em tabela só com as escolhidas que se podem editar. Só quem tem a permissão «Edit in table»; fica inativo se nenhuma das escolhidas se pode editar | feito |
-| Actions [Ações] | menu | faixa das escolhidas | Menu de ações em massa (linhas seguintes). Cada ação vai só para quem ela serve; fica inativa se não serve a nenhuma | feito |
-| Send invitation [Enviar convite] | item de menu | menu Actions | Cria o convite das escolhidas que ainda não foram convidadas e abre a janela com os links. Só quem pode adicionar pessoas | feito |
-| Change role [Mudar a função] | item de menu | menu Actions | Abre a janela de mudar a função (nunca a própria pessoa). Só quem pode editar pessoas | feito |
-| Add to store [Juntar a uma loja] | item de menu | menu Actions | Abre a janela de juntar a uma loja (nunca a própria pessoa). Só quem pode editar pessoas | feito |
+| ⋯ (Actions [Ações]) | menu | faixa das escolhidas, no fim | Menu de ações em massa (linhas seguintes) — o mesmo botão ⋯ do OS. Cada ação vai só para quem ela serve; fica inativa se não serve a nenhuma | feito |
+| Send invitation [Enviar convite] | item de menu | menu Actions | Cria o convite das escolhidas que ainda não foram convidadas e abre a janela com os links. Só quem pode adicionar pessoas | à espera: o Manel decide se o convite fica no ⋯ e no menu em lote (a decisão da Ronda 3 tirava-o) |
+| Change role [Mudar a função] | item de menu | menu Actions | Abre a janela de mudar a função, só com as escolhidas que se podem mudar (nunca a própria pessoa, administradores nem externos). Só quem pode editar pessoas | feito |
+| Add to store [Juntar a uma loja] | item de menu | menu Actions | Abre a janela de juntar a uma loja, só com as escolhidas que se podem mudar (nunca a própria pessoa, administradores nem externos). Só quem pode editar pessoas | feito |
 | Export selected [Exportar as escolhidas] | item de menu | menu Actions | Descarrega só as escolhidas. Só quem pode exportar | feito |
 | Deactivate [Desativar] | item de menu | menu Actions | (inativo — ainda não funciona). Só aparece se alguma das escolhidas se pode desativar | à espera: decisão do Manel sobre como funciona (parte C) |
 | Clear | botão | faixa das escolhidas | Tira todas as escolhas | feito |
 | Linha da pessoa (nome com iniciais) | ação | tabela | Clicar na linha ou no nome abre a página da pessoa | feito |
 | Estado + datas do convite | etiqueta | coluna Access status | Mostra o estado; nos convidados, «Sent» [Enviado] e «Expires» [Expira] / «Expired» [Expirou] / «Failed» [Falhou] com a data | feito |
 | ⋯ | menu | fim de cada linha | Menu da pessoa. Só aparece se houver alguma opção | feito |
-| Send invitation | item de menu | ⋯ da linha | Cria o convite e abre a janela com o link. Só se a pessoa pode ser convidada e ainda não está convidada | feito |
+| Send invitation | item de menu | ⋯ da linha | Cria o convite e abre a janela com o link. Só se a pessoa pode ser convidada e ainda não está convidada | à espera: o Manel decide se o convite fica no ⋯ e no menu em lote (a decisão da Ronda 3 tirava-o) |
 | Change role | item de menu | ⋯ da linha | Abre a janela de mudar a função. Só quem pode editar pessoas, nunca na própria linha | feito |
 | Janela «nome: Change role» | janela | — | Lista Choose a role [Escolhe uma função] (só as funções possíveis; Administrator só se todas estão ativas e entram com email), Cancel, Save | feito |
 | Janela Add to store | janela | — | Lista das lojas (Choose [Escolher]), Cancel, Save | feito |
@@ -160,24 +165,24 @@ Endereço: `/app/people` (janela grande) · Quem vê: quem pode adicionar pessoa
 | Custom fields | separador (passo) | coluna da esquerda | Só se a empresa tem campos personalizados | feito |
 | Access [Acesso] | separador (passo) | coluna da esquerda | Mostra o passo | feito |
 | First name * [Nome] / Last name * [Apelido] / Email / Phone (if no email) [Telefone (se não tiver email)] | campos | General information | Nome obrigatório; email ou telefone obrigatório | feito |
-| Copy from another person [Copiar de outra pessoa] | lista | General information | Copia a função, as lojas e as exceções de outra pessoa. Inativa se não houver ninguém para copiar | feito |
+| Copy from another person [Copiar de outra pessoa] | lista | General information | Copia a função, as lojas e as exceções de outra pessoa (só pessoas que não saíram). Inativa se não houver ninguém para copiar | feito |
 | Role * [Função] | lista | General information | Só as funções que quem adiciona pode dar | feito |
 | Stores * [Lojas] | lista de escolha | General information | Escolhe lojas ou All stores [Todas as lojas] («All stores» só para quem tem todas as lojas) | feito |
 | Exceptions [Exceções] | lista + Reset [Repor] | General information | Só aparece quando se copiou uma pessoa com exceções: muda o valor de cada uma ou repõe o da função | ponta solta: as exceções só se acrescentam copiando de outra pessoa |
 | Start date [Data de entrada] | campo | General information | Data | feito |
-| Who fills it [Quem preenche] | escolha | HR details | The person, when accepting [A pessoa, ao aceitar] / Me, now [Eu, agora] (só para quem pode editar dados pessoais) / Later [Mais tarde] | feito |
+| Who fills it [Quem preenche] | escolha (botões de opção do shadcn) | HR details | The person, when accepting [A pessoa, ao aceitar] / Me, now [Eu, agora] (só para quem pode editar dados pessoais) / Later [Mais tarde] | feito |
 | Campos da ficha de RH | campos | HR details | Só com «Me, now»: ID number, NIF, NISS, IBAN, Address, Emergency contact | feito |
 | Contract type [Tipo de contrato] | lista | Agreement | Os três de origem e os da empresa | feito |
 | + Add contract type [+ Acrescentar tipo de contrato] | opção da lista + janela | fim da lista Contract type | Abre a janela «Add contract type» (Name, Cancel, Save) e escolhe logo o novo tipo. Só administradores | feito |
 | Weekly hours / Gross pay / Meal allowance | campos | Agreement | Horas por semana, salário bruto (€), subsídio de refeição (€ por dia) | feito |
-| Add item [Adicionar item] | botão | Items handed over | Acrescenta uma linha para escrever o item | feito |
+| Add item [Adicionar item] | botão | Items handed over | Acrescenta uma linha (vazia) para escrever o item | feito |
 | X (Remove item [Tirar item]) | botão | cada item | Tira a linha | feito |
-| Campos personalizados | campos | Custom fields | Um campo por cada campo da empresa (texto, texto longo, data, número, escolha) | feito |
-| Email invitation [Convite por email] | escolha | Access | Inativa sem email | à espera: caixa os@eatgioco.com (hoje faz o mesmo que o WhatsApp link) |
-| WhatsApp link [Link por WhatsApp] | escolha | Access | Inativa sem telefone | feito |
+| Campos personalizados | campos | Custom fields | Um campo por cada campo da empresa (texto, texto longo, data, número, escolha); se a base de dados recusar um valor, a janela volta a este passo | feito |
+| Email invitation [Convite por email] | escolha (botões de opção do shadcn) | Access | (inativo — ainda não funciona) | à espera: caixa os@eatgioco.com |
+| Invitation link [Link de convite] | escolha | Access | Escolhida por omissão quando a pessoa tem email ou telefone; cria o convite e mostra o link (com «Send by WhatsApp» se houver telefone). Inativa sem email nem telefone | feito |
 | Don't invite yet [Não convidar ainda] | escolha | Access | Cria a pessoa sem convite | feito |
 | Back / Next | botões | rodapé, à esquerda | Passo anterior / seguinte (inativos no primeiro / último) | feito |
-| Add and invite [Adicionar e convidar] / Add person | botão final | rodapé, à direita | Cria a pessoa; se faltar algo, volta ao passo do erro e mostra-o. Com convite, abre a janela do link | feito |
+| Add and create link [Adicionar e criar link] / Add person | botão final | rodapé, à direita | Cria a pessoa; se faltar algo, volta ao passo do erro e mostra-o. Com link, abre a janela do link | feito |
 | Fechar a janela | ação | × ou Esc | Fecha sem gravar (clicar fora não fecha) | feito |
 
 ### Edit in table (edição de várias pessoas)
@@ -187,8 +192,8 @@ Endereço: `/app/people` (substitui a lista depois de «Edit in table») · Quem
 | Função | Tipo | Onde está | O que faz | Estado |
 |---|---|---|---|---|
 | Organization › Edit in table | cabeçalho | topo | Mostra «n people · n changes» [n pessoas · n alterações] | feito |
-| Organization | link | cabeçalho | Sai da edição em tabela e volta à lista, sem gravar | feito |
-| Cancel | botão | cabeçalho, à direita | Volta à lista sem gravar | feito |
+| Organization | link | cabeçalho | Volta à lista; com alterações por gravar pergunta primeiro numa janela do OS («Leave without saving the changes?» — Cancel / Discard changes [Descartar alterações]) | feito |
+| Cancel | botão | cabeçalho, à direita | Volta à lista; com alterações por gravar pergunta primeiro (a mesma janela) | feito |
 | Save | botão | cabeçalho, à direita | Grava todas as alterações de uma vez (tudo ou nada); se mudar acessos abre «Confirm the changes». Inativo sem alterações | feito |
 | Filter (ícone, com o nº de filtros ativos) | filtro | barra | Role e Stores — o mesmo botão da lista de pessoas | feito |
 | Sort [Ordenar] | menu | barra | Ordena por pessoa ou por uma das colunas à vista; Ascending [Crescente] / Descending [Decrescente] | feito |
@@ -200,7 +205,7 @@ Endereço: `/app/people` (substitui a lista depois de «Edit in table») · Quem
 
 ### Person (página de uma pessoa)
 
-Endereço: `/app/person?id=…` · Quem vê: quem pode ver outras pessoas (cada separador e botão depende do que se pode ver ou mudar dessa pessoa) · Ficheiro: `web/src/pages/person.tsx` (+ `person-permissions.tsx`, `permission-list.tsx`, `person-actions.tsx`, `components/field-input.tsx`, `access-change.tsx`)
+Endereço: `/app/person?id=…` · Quem vê: quem pode ver outras pessoas (cada separador e botão depende do que se pode ver ou mudar dessa pessoa) · Ficheiros: `web/src/pages/person.tsx` e `web/src/areas/organization/person-page.tsx` (+ `person-permissions.tsx`, `permission-list.tsx`, `person-actions.tsx`, `components/field-input.tsx`, `access-change.tsx`)
 
 | Função | Tipo | Onde está | O que faz | Estado |
 |---|---|---|---|---|
@@ -215,17 +220,17 @@ Endereço: `/app/person?id=…` · Quem vê: quem pode ver outras pessoas (cada 
 | Documents [Documentos] | separador | separadores | Lista de documentos (hoje sempre «No documents.» [Sem documentos.]). Só com a permissão de documentos | à espera: chave do programa do SharePoint |
 | Upload [Carregar] | botão | separador Documents | (inativo — ainda não funciona). Só com a permissão de carregar documentos | à espera: chave do programa do SharePoint |
 | Items handed over | separador | separadores | Itens entregues, com data de entrega e de devolução. Só com a permissão de itens | feito |
-| Add item [Adicionar item] | botão + janela | separador Items | Janela com Item, Handed over on [Entregue em], Cancel, Save. Só quem pode registar itens | feito |
-| Mark as returned [Marcar como devolvido] | botão | cada item não devolvido | Marca o item como devolvido; os devolvidos mostram «Returned» [Devolvido]. Só quem pode registar itens | feito |
+| Add item [Adicionar item] | botão + janela | separador Items | Janela com Item, Handed over on [Entregue em], Cancel, Save. A data não pode ser no futuro. Só quem pode registar itens | feito |
+| Mark as returned [Marcar como devolvido] | botão | cada item não devolvido | Marca o item como devolvido (a data não pode ser antes da entrega nem no futuro); os devolvidos mostram «Returned» [Devolvido]. Só quem pode registar itens | feito |
 | Login and security [Entrada e segurança] | separador | separadores | Lista de linhas com um botão cada (abaixo) | feito |
-| Email · Change email [Mudar o email] | botão + janela | Login and security | Janela com o email novo, Cancel, Save (pode pedir «Confirm the changes»). Só quem pode mudar o email | feito |
-| Invitation [Convite] · Send invitation / Resend [Reenviar] | botão | Login and security | Linha só para quem ainda não está ativa nem desativada; mostra «Not invited» ou «Invited · Expires …». O botão cria (ou volta a criar) o convite e abre a janela do link. Só quem pode convidar | feito |
+| Email · Change email [Mudar o email] | botão + janela | Login and security | Janela com o email novo, Cancel, Save (pode pedir «Confirm the changes»). Só administradores; a mudança fica no History | feito |
+| Invitation [Convite] · Send invitation / Resend [Reenviar] | botão | Login and security | Linha só para quem ainda não está ativa nem desativada; mostra «Not invited» ou «Invited · Expires …». O botão cria (ou volta a criar) o convite e abre a janela do link. Só quem pode convidar | à espera: o Manel decide se o convite fica no ⋯ e no menu em lote (a decisão da Ronda 3 tirava-o) |
 | Password · Force new password [Obrigar a nova palavra-passe] | botão | Login and security | (inativo — ainda não funciona). Só para quem pode mudar acessos, e se a pessoa não entra só com PIN | à espera: decisão do Manel sobre como funciona (parte C) |
-| PIN · Generate new PIN [Gerar novo PIN] | botão + janela | Login and security | Pergunta primeiro numa janela do OS (o PIN atual deixa de funcionar); depois gera um PIN novo e mostra-o numa janela «New PIN of …» [Novo PIN de …] uma única vez. Só para quem pode mudar acessos; inativo se não se pode dar PIN a esta pessoa | feito |
+| PIN · Generate new PIN [Gerar novo PIN] | botão + janela | Login and security | Pergunta primeiro numa janela do OS (o PIN atual deixa de funcionar); depois gera um PIN novo e mostra-o numa janela «New PIN of …» [Novo PIN de …] uma única vez, com o botão Close [Fechar] no rodapé. Só para quem pode mudar acessos; inativo se não se pode dar PIN a esta pessoa | feito |
 | All devices [Todos os aparelhos] · Sign out everywhere [Terminar sessão em todo o lado] | botão | Login and security | (inativo — ainda não funciona). Só para quem pode mudar acessos | à espera: decisão do Manel sobre como funciona (parte C) |
 | Account [Conta] · Deactivate | botão | Login and security | (inativo — ainda não funciona). Só para quem pode desativar | à espera: decisão do Manel sobre como funciona (parte C) |
 | Notes [Notas] | separador | separadores | Notas com autor e data. Só com a permissão de notas | feito |
-| Add note [Adicionar nota] | botão + janela | separador Notes | Janela com o texto, Cancel, Save | feito |
+| Add note [Adicionar nota] | botão + janela | separador Notes | Janela com o texto, Cancel, Save (Save inativo e «Saving…» enquanto grava) | feito |
 | Permissions [Permissões] | separador | separadores | Lista de permissões igual à da função, com o que difere marcado «Different from role» [Diferente da função] e «Sensitive» [Sensível]; interruptor e «for whom» [de quem] por permissão. Só para quem pode editar pessoas, nunca na própria página nem num administrador | feito |
 | Save | botão | separador Permissions | Grava as exceções (pode pedir «Confirm the changes»). Inativo sem mudanças | feito |
 | Details [Detalhes] | coluna | à direita | Email (com botão de copiar), Phone, Role, Stores, Start date, e o nº de Exceptions (só leitura, só se houver) | feito |
@@ -235,15 +240,15 @@ Endereço: `/app/person?id=…` · Quem vê: quem pode ver outras pessoas (cada 
 
 ### My page (a minha página)
 
-Endereço: `/app/my-page` · Quem vê: todos os que entraram (a própria pessoa) · Ficheiro: `web/src/pages/person.tsx`
+Endereço: `/app/my-page` · Quem vê: todos os que entraram (a própria pessoa) · Ficheiros: `web/src/pages/my-page.tsx` e `web/src/areas/organization/person-page.tsx`
 
 | Função | Tipo | Onde está | O que faz | Estado |
 |---|---|---|---|---|
 | Organization › nome ⌄ | cabeçalho | topo | Só para quem pode ver outras pessoas; os outros veem só o nome | feito |
 | Separadores e Details | separadores | — | Os mesmos da página Person, conforme o que a pessoa pode ver de si própria; Permissions nunca aparece | feito |
 | Password and PIN [Palavra-passe e PIN] | separador | separadores | Substitui «Login and security» na própria página | feito |
-| Password · Change password [Mudar a palavra-passe] | botão + janela | Password and PIN | Janela com New password, Repeat the password, Save; depois mostra «Saved» [Guardado]. Só para quem não entrou com PIN | feito |
-| PIN · Change PIN [Mudar o PIN] | botão + janela | Password and PIN | Janela com New PIN [Novo PIN], Repeat the PIN [Repete o PIN], Save; depois mostra «Saved». Só para quem tem PIN | feito |
+| Password · Change password [Mudar a palavra-passe] | botão + janela | Password and PIN | Janela com New password, Repeat the password e o rodapé Cancel / Save; depois mostra «Saved» [Guardado]. Só para quem não entrou com PIN | feito |
+| PIN · Change PIN [Mudar o PIN] | botão + janela | Password and PIN | Janela com New PIN [Novo PIN], Repeat the PIN [Repete o PIN] e o rodapé Cancel / Save (o mesmo da palavra-passe); depois mostra «Saved». Só para quem tem PIN | feito |
 
 ### Organization › Roles (lista de funções)
 
@@ -253,7 +258,7 @@ Endereço: `/app/roles` · Quem vê: só administradores · Ficheiro: `web/src/p
 |---|---|---|---|---|
 | People / Roles | separadores | por baixo do título Organization | Saltam entre as duas listas | feito |
 | History [Histórico] | botão | por cima da tabela, à direita | Abre o histórico de acessos | feito |
-| New role [Nova função] | botão + janela | por cima da tabela, à direita | Janela com Name, Cancel, Save; depois abre a função nova no separador Permissions | feito |
+| New role [Nova função] | botão + janela | barra por cima da tabela, à direita (o mesmo sítio do «Add person») | Janela com Name, Cancel, Save; depois abre a função nova no separador Permissions | feito |
 | Linha da função | ação | tabela (Role, People, Permissions) | Clicar na linha ou no nome abre a página da função | feito |
 | ⋯ | menu | fim de cada linha | Menu da função | feito |
 | Rename [Mudar o nome] | item de menu + janela | ⋯ | Janela com o nome, Cancel, Save. Não aparece na função Administrator | feito |
@@ -262,19 +267,18 @@ Endereço: `/app/roles` · Quem vê: só administradores · Ficheiro: `web/src/p
 
 ### Role (página de uma função)
 
-Endereço: `/app/role?id=…&tab=…` · Quem vê: só administradores · Ficheiro: `web/src/pages/role.tsx` (+ `role-menu.tsx`, `permission-list.tsx`, `move-dialog.tsx`, `access-change.tsx`)
+Endereço: `/app/role?id=…&tab=…` · Quem vê: só administradores · Ficheiro: `web/src/pages/role.tsx` (+ `permission-list.tsx`, `move-dialog.tsx`, `access-change.tsx`)
 
 | Função | Tipo | Onde está | O que faz | Estado |
 |---|---|---|---|---|
 | Organization | link | cabeçalho «Organization › nome ⌄» | Volta à lista de funções | feito |
 | nome ⌄ | menu | cabeçalho | Lista das funções para saltar para outra | feito |
-| ⋯ (Rename / Duplicate / Delete) | menu | cabeçalho, à direita | O mesmo menu da lista de funções; depois de apagar volta à lista | feito |
-| Employees [Pessoas] | separador | separadores | Pessoas com esta função (nome e estado; o nome abre a pessoa) | feito |
-| Add employees [Juntar pessoas] | botão + janela | separador Employees | Janela com pesquisa, filtro de função («Any role»), Select all [Escolher todas], lista com caixas, Cancel e Add (n) [Juntar (n)]. Só aparece se houver pessoas que possam entrar nesta função | feito |
-| ⋯ · Move to another role [Mudar para outra função] | menu + janela | cada linha de Employees | Janela com a lista de funções, Cancel, Save. Nunca na própria pessoa | feito |
+| Employees [Pessoas] | separador | separadores | Pessoas com esta função (colunas Employee [Pessoa] e Access status, como na lista de pessoas; o nome abre a pessoa) | feito |
+| Add employees [Juntar pessoas] | botão + janela | separador Employees, barra de cima à direita | Janela com pesquisa (lupa, a peça única), filtro de função («Any role»), Select all [Escolher todas], lista com caixas, Cancel e Add (n) [Juntar (n)]. Só aparece se houver pessoas que possam entrar nesta função | feito |
+| ⋯ · Change role [Mudar a função] | menu + janela | cada linha de Employees | Janela com a lista de funções, Cancel, Save — o mesmo nome e a mesma janela da lista de pessoas. Nunca na própria pessoa | feito |
 | Permissions | separador | separadores | Lista de permissões por tema, com interruptor, «for whom» e «Sensitive». Na função Administrator fica só de leitura | feito |
 | Save | botão | separador Permissions | Grava (pode pedir «Confirm the changes»). Não aparece na função Administrator; inativo sem mudanças | feito |
-| Visibility [Visibilidade] | separador | separadores | Quem esta função vê: The whole company [Toda a empresa], Dynamic group [Grupo dinâmico] (escolher funções), Their own stores [As suas lojas], Manual selection [Escolha manual] (escolher pessoas), Only themselves [Só os próprios] | feito |
+| Visibility [Visibilidade] | separador | separadores | Quem esta função vê (botões de opção do shadcn): The whole company [Toda a empresa], Dynamic group [Grupo dinâmico] (escolher funções), Their own stores [As suas lojas], Manual selection [Escolha manual] (escolher pessoas), Only themselves [Só os próprios] | feito |
 | Save | botão | separador Visibility | Grava; pede pelo menos uma escolha nos grupos e escolha manual. Não aparece na função Administrator | feito |
 | External users [Utilizadores externos] | separador | separadores | Lista dos externos com esta função (só leitura) | feito |
 | Janela Confirm the changes | janela | — | A mesma da lista de pessoas | feito |
@@ -286,12 +290,13 @@ Endereço: `/app/access-history` · Quem vê: só administradores · Ficheiro: `
 | Função | Tipo | Onde está | O que faz | Estado |
 |---|---|---|---|---|
 | Organization | link | cabeçalho «Organization › History» | Volta à lista de funções | feito |
-| From [Desde] / To [Até] | filtros (data) | topo | Limita as datas | feito |
-| Role | filtro | topo | Any role [Qualquer função] ou uma função | feito |
-| Person [Pessoa] | filtro | topo | Any person [Qualquer pessoa] ou uma pessoa | feito |
-| Change [Mudança] | filtro | topo | Any change [Qualquer mudança] ou um tipo (função criada, editada, apagada, entrada/saída da função, exceção dada/tirada, lojas mudadas, conta ativada/desativada) | feito |
+| Filter (ícone, com o nº de filtros ativos) | filtro | topo | O mesmo botão de filtro do OS; abre os filtros seguintes | feito |
+| From [Desde] / To [Até] | filtros (data) | dentro de Filter | Limita as datas | feito |
+| Role | filtro | dentro de Filter | Any role [Qualquer função] ou uma função | feito |
+| Person [Pessoa] | filtro | dentro de Filter | Any person [Qualquer pessoa] ou uma pessoa | feito |
+| Change [Mudança] | filtro | dentro de Filter | Any change [Qualquer mudança] ou um tipo (função criada, editada, apagada, entrada/saída da função, exceção dada/tirada, lojas mudadas, conta ativada/desativada, email mudado) | feito |
 | Tabela When / Changed by / Change [Quando / Quem mudou / Mudança] | lista | centro | Uma linha por mudança | feito |
-| See details [Ver detalhes] | botão + janela | fim da linha | Janela com Before [Antes] e After [Depois]. Só se a mudança tem detalhes | feito |
+| See details [Ver detalhes] | botão + janela | fim da linha | Janela com Before [Antes] e After [Depois] e o botão Close [Fechar] no rodapé. Só se a mudança tem detalhes | feito |
 | Show more [Mostrar mais] | botão | por baixo da tabela | Carrega as 50 seguintes. Só se houver mais | feito |
 
 ### Custom fields (campos personalizados)
@@ -300,7 +305,8 @@ Endereço: `/app/custom-fields` · Quem vê: só administradores · Ficheiro: `w
 
 | Função | Tipo | Onde está | O que faz | Estado |
 |---|---|---|---|---|
-| Add custom field [Adicionar campo] | botão + janela | cabeçalho, à direita | Abre a janela do campo novo | feito |
+| Add custom field [Adicionar campo] | botão + janela | barra por baixo do cabeçalho, à direita (o mesmo sítio do «Add person») | Abre a janela do campo novo | feito |
+| Tirar um campo | regra | — | Hoje um campo não se pode tirar | à espera: o Manel decide se um campo se pode tirar |
 | Tabela Title / Type / Required [Título / Tipo / Obrigatório] | lista | centro | Um campo por linha | feito |
 | ⋯ · Edit | menu + janela | fim de cada linha | Abre a janela «Edit custom field» [Editar campo] | feito |
 | Title | campo | janela do campo | Nome do campo | feito |
@@ -384,3 +390,7 @@ Endereço: `backhouse-os.pages.dev/<nome>.html` · Quem vê: quem tiver o endere
 | Lápis do Email nos Details (de outra pessoa) | Details da página da pessoa | «Change email» na linha Email de «Login and security» (fazia o mesmo) | 12/12/2026 |
 | Janela própria de «Delete» da função | menu ⋯ da função | o mesmo «Delete» no ⋯, agora com a janela de confirmação única do OS | 12/12/2026 |
 | Textos por baixo dos títulos no Add person («Optional», «Required to create the person», «How the person gets into the OS») e exemplos no botão «Add item» | Add person | nada se perde: eram só textos de ajuda (regra: sem textos de ajuda) | 12/12/2026 |
+| Menu ⋯ do cabeçalho da página da função (Rename / Duplicate / Delete) | cabeçalho da página da função | o ⋯ de cada linha da lista de funções (Roles), com as mesmas três opções | 12/12/2026 |
+| «Archive» dentro da janela do contacto | janela Edit contact | «Archive» no ⋯ do cartão do contacto | 12/12/2026 |
+| Nome «Move to another role» | ⋯ das linhas de Employees da função | a mesma ação, agora com o nome único «Change role» | 12/12/2026 |
+| Exemplos no campo do item («Add item») | página da pessoa | nada se perde: eram só texto de ajuda | 12/12/2026 |

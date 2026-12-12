@@ -18,7 +18,7 @@
 5. Sempre que houver várias formas razoáveis de fazer uma coisa, o sistema deixa escolher.
 6. Só o aspeto de base do shadcn/ui. Ecrã em inglês, com tradução portuguesa. Relatórios ao Manel em português simples.
 7. O produto vai ser vendido a outros restaurantes: nada fica preso à GIOCO.
-8. A área Fornecedores fica como está. A página Contactos está parada: não mexer.
+8. A área Fornecedores fica como está. Contactos: na ronda 6 (12/12/2026) o Manel pediu o mesmo tratamento da administração (bases comuns, inventário, limpeza, revisão); o resto continua parado.
 
 ## Modelo de permissões: a combinação (11/12/2026)
 
@@ -165,3 +165,19 @@ Peças já decididas (usar sempre estas):
 - Peças únicas novas: botão de filtro (`components/filter-button.tsx`) e escolha de colunas (`components/columns-menu.tsx`), iguais na lista e na edição em tabela.
 - Segurança (migração 20261219090000_admin_review): sem «editar dados pessoais» não se grava salário/contrato ao adicionar; uma conta de PIN não vale com palavra-passe.
 - Por fechar (à espera do Manel): ver a resposta da ronda 5.
+
+## Ronda 6 (12/12/2026) — princípio do OS, mapa, código limpo, auditor
+- Princípio para todo o software: Fase 1 "raw" (todas as funções, shadcn simples, código limpo, sem pontas soltas); Fase 2 design. Nenhuma função se perde: tudo no `docs/inventory.md`, com o estado.
+- Mapa em `/app/map`, só para o Manel (`gioco.platform_owners`), gerado do inventário em cada publicação; atualiza-se sozinho a cada minuto; instalável como app.
+- Código limpo com 5 critérios medidos por `npm run check` (estrutura, knip, tipos e eslint, peças únicas, testes por área).
+- Revisão independente com rasto em `docs/reviews/`; auditor automático depois de cada publicação, com as correções em `docs/audits/open.md` (a vermelho no mapa). Achados de segurança só em relatório privado, fora do git.
+- Contactos: peças comuns (pesquisa única, ⋯), partes na pasta da área, leituras em `lib/`.
+- Parte C (Enter as this person, Force new password, Sign out everywhere, Deactivate): não construída; proposta abaixo, à espera do Manel.
+
+### Parte C — o que fazem os softwares de referência e o que proponho (por confirmar)
+| Ação | Factorial | Personio | Deputy | 7shifts | Toast | Proposta |
+|---|---|---|---|---|---|---|
+| Entrar como a pessoa | "Log in as employee", pede motivo, fica registado como o admin, algumas ações bloqueadas | não encontrado | não encontrado | não encontrado | não encontrado | Só o Factorial tem. Proposta: "Ver como" só de leitura (vê o OS como a pessoa, não grava nada), com motivo obrigatório e registo. Ou não fazer por agora. |
+| Forçar nova palavra-passe | sem reposição por pessoa (só política da empresa) | envia email de reposição ou define a palavra-passe; fecha todas as sessões | "Send password reset email" | "Send password reset", link válido 24 h | o gerente não muda a palavra-passe de uma conta ativa | Enviar um link de reposição (como Deputy, 7shifts e Personio); ao usá-lo, todas as sessões da pessoa fecham. Nunca escolhemos a palavra-passe por ela. Depende da caixa os@eatgioco.com. |
+| Terminar todas as sessões | sem botão | só através da reposição | só ao arquivar | sem botão | sem botão | Nenhum tem botão próprio. Proposta: não haver botão; acontece sozinho ao desativar e ao repor a palavra-passe. |
+| Desativar | data de fim de acesso; reativar pelo filtro "Terminated"; apagar só por pedido ao suporte | estado "Inactive" (manual ou no dia a seguir ao fim do contrato); perfil e relatórios ficam; apagar à parte, escrevendo DELETE | arquivar bloqueia todos os dispositivos, guarda as horas; reativar pede o email de novo; apagar só o administrador do sistema | desativar guarda contactos, picagens e turnos; reativar pede novo convite; apagar só pelo suporte | arquivar no salário; acesso ao POS sai em 2 h; fica acesso limitado aos recibos; não se apaga | Desativar corta logo a entrada (email e PIN) e fecha as sessões; os dados ficam todos (histórico, documentos, notas, itens entregues) e a pessoa aparece no filtro "Former"; reativar exige novo convite; apagar é uma decisão à parte, mais tarde, por causa dos prazos legais de guarda. |
