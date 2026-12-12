@@ -314,21 +314,24 @@ function AddDialog({
             label={t("people.search")}
           />
           <FilterButton count={from === "any" ? 0 : 1}>
-            <Select value={from} onValueChange={setFrom}>
-              <SelectTrigger aria-label={t("person.role")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="any">{t("people.anyRole")}</SelectItem>
-                {roles
-                  .filter((r) => r.id !== role.id)
-                  .map((r) => (
-                    <SelectItem key={r.id} value={r.id}>
-                      {r.name}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
+            <Field>
+              <FieldLabel htmlFor="filter-role">{t("person.role")}</FieldLabel>
+              <Select value={from} onValueChange={setFrom}>
+                <SelectTrigger id="filter-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">{t("people.anyRole")}</SelectItem>
+                  {roles
+                    .filter((r) => r.id !== role.id)
+                    .map((r) => (
+                      <SelectItem key={r.id} value={r.id}>
+                        {r.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </Field>
           </FilterButton>
         </div>
         {shown.length > 0 && (
