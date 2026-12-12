@@ -2,6 +2,7 @@ import { useState } from "react"
 import { useNavigate } from "react-router"
 
 import { useAccess } from "@/app/access"
+import { useConfirm } from "@/components/confirm"
 import { ActionsButton } from "@/components/actions-button"
 import { Button } from "@/components/button"
 import {
@@ -96,7 +97,7 @@ export function RoleNameDialog({
   )
 }
 
-/** The ⋮ of a role. What is not allowed is not there. */
+/** The ⋯ of a role. What is not allowed is not there. */
 export function RoleMenu({
   role,
   onChanged,
@@ -105,21 +106,18 @@ export function RoleMenu({
   onChanged: () => void
 }) {
   const go = useNavigate()
-  const [open, setOpen] = useState<"rename" | "duplicate" | "delete">()
-  const [error, setError] = useState<TextKey>()
-  const [busy, setBusy] = useState(false)
-  const close = () => (setOpen(undefined), setError(undefined))
+  const [open, setOpen] = useState<"rename" | "duplicate">()
+  const confirm = useConfirm()
+  const close = () => setOpen(undefined)
   const editable = role.key !== ADMINISTRATOR
   const deletable = editable && role.key !== EMPLOYEE && role.people === 0
   const remove = async () => {
-    setBusy(true)
     const { error } = await supabase.rpc("archive_role", { p_role: role.id })
-    setBusy(false)
-    if (error) return setError(refusal(error.message))
-    close()
+    if (error) return refusal(error.message)
     onChanged()
     go("/" + routes.roles)
   }
+
   return (
     <>
       <DropdownMenu>
@@ -134,7 +132,15 @@ export function RoleMenu({
             {t("roles.duplicate")}
           </DropdownMenuItem>
           {deletable && (
-            <DropdownMenuItem onSelect={() => setOpen("delete")}>
+            <DropdownMenuItem
+              onSelect={() =>
+                confirm.ask(
+                  t("roles.deleteTitle", { name: role.name }),
+                  remove,
+                  "roles.delete"
+                )
+              }
+            >
               {t("roles.delete")}
             </DropdownMenuItem>
           )}
@@ -157,24 +163,7 @@ export function RoleMenu({
           onClose={close}
         />
       )}
-      <Dialog open={open === "delete"} onOpenChange={(o) => !o && close()}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              {t("roles.deleteTitle", { name: role.name })}
-            </DialogTitle>
-          </DialogHeader>
-          {error && <FieldError>{t(error)}</FieldError>}
-          <DialogFooter>
-            <Button variant="outline" onClick={close}>
-              {t("common.cancel")}
-            </Button>
-            <Button disabled={busy} onClick={remove}>
-              {t("roles.delete")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {confirm.dialog}
     </>
   )
 }

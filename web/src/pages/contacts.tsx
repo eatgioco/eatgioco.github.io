@@ -394,7 +394,7 @@ function ContactDialog({
     onDone()
   }
 
-  const { ask, window: confirmWindow } = useConfirm()
+  const { ask, dialog: confirmDialog } = useConfirm()
   const submit = (e: React.SubmitEvent) => {
     e.preventDefault()
     const clean = (s: string) => s.trim() || null
@@ -437,7 +437,7 @@ function ContactDialog({
 
   return (
     <DialogContent>
-      {confirmWindow}
+      {confirmDialog}
       <form onSubmit={submit} className="contents">
         <DialogHeader>
           <DialogTitle>

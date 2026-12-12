@@ -158,3 +158,10 @@ Peças já decididas (usar sempre estas):
 - Peças únicas novas, cada uma com teste: cartão de entrada, janela (pequena e grande), confirmação do OS, botão do menu de ações (⋯), lista e tabela com caixa na largura toda, botão "Save".
 - Páginas de detalhe: "[secção] › [nome ⌄]"; nas funções "Organization › Supervisor ⌄".
 - Tirado por ser repetido: "Visibilidade" no menu da função; setas anterior/seguinte da pessoa (o nome ⌄ já salta); menu ⋯ da página da pessoa ("Mudar a função" = lápis da Função; "Enviar convite" = linha "Invitation").
+
+## Ronda 5 (12/12/2026) — inventário, limpeza e revisão independente
+- Regras novas no CLAUDE.md: inventário (`docs/inventory.md`), código limpo, lógica de pastas, revisão independente antes de fechar uma área.
+- Pastas: peças únicas em `components/`; o que só a administração usa em `areas/organization/`.
+- Peças únicas novas: botão de filtro (`components/filter-button.tsx`) e escolha de colunas (`components/columns-menu.tsx`), iguais na lista e na edição em tabela.
+- Segurança (migração 20261219090000_admin_review): sem «editar dados pessoais» não se grava salário/contrato ao adicionar; uma conta de PIN não vale com palavra-passe.
+- Por fechar (à espera do Manel): ver a resposta da ronda 5.

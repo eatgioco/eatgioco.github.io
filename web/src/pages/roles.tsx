@@ -3,8 +3,8 @@ import { useState } from "react"
 import { Link, useNavigate } from "react-router"
 
 import { useAccess } from "@/app/access"
-import { Organization } from "@/components/organization"
-import { RoleMenu, RoleNameDialog } from "@/components/role-menu"
+import { Organization } from "@/areas/organization/organization"
+import { RoleMenu, RoleNameDialog } from "@/areas/organization/role-menu"
 import { LoadFailed, Loading } from "@/components/status"
 import { Button } from "@/components/button"
 import {

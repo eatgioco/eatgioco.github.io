@@ -10,9 +10,11 @@ const sources = import.meta.glob<string>(
     eager: true,
   }
 )
+// "../components/x.tsx" → "components/x.tsx"; "./x.tsx" (this folder) → "app/x.tsx"
+const norm = (f: string) => f.replace(/^\.\.\//, "").replace(/^\.\//, "app/")
 const using = (pattern: RegExp) =>
   Object.entries(sources)
-    .map(([f, text]) => [f.replace(/^\.\.\//, ""), text] as const)
+    .map(([f, text]) => [norm(f), text] as const)
     .filter(
       ([f, text]) => !f.startsWith("components/ui/") && pattern.test(text)
     )
@@ -74,4 +76,52 @@ test("uma só peça de lista e de tabela, com caixa e contorno", () => {
     "components/table.tsx",
   ])
   expect(using(/\bdivide-y\b/)).toEqual(["components/list.tsx"])
+})
+
+test("pastas e nomes: a mesma lógica em todo o OS", async () => {
+  const names = Object.keys(sources).map(norm)
+  // components/ only holds the unique pieces of the whole OS
+  expect(
+    names
+      .filter((f) => /^components\/[^/]+$/.test(f))
+      .map((f) => f.replace(/^components\//, ""))
+      .sort()
+  ).toEqual(
+    [
+      "actions-button.tsx",
+      "button.tsx",
+      "columns-menu.tsx",
+      "confirm.tsx",
+      "entry-card.tsx",
+      "filter-button.tsx",
+      "language.tsx",
+      "list.tsx",
+      "page-header.tsx",
+      "page-tabs.tsx",
+      "status.tsx",
+      "table.tsx",
+      "window.tsx",
+    ].sort()
+  )
+  // one page per address, with the same name
+  const { default: routes } = await import("@/config/routes.json")
+  const pages = names
+    .filter((f) => /^pages\/[^/]+\.tsx$/.test(f))
+    .map((f) => f.replace(/^pages\/|\.tsx$/g, ""))
+  for (const page of pages)
+    expect(Object.values(routes as Record<string, string>)).toContain(
+      page === "password" ? "palavra-passe" : page
+    )
+  // file names: English, lower case with hyphens
+  for (const f of names)
+    expect(f).toMatch(/^[a-z0-9/-]+(\.test)?\.(ts|tsx|json|css)$/)
+})
+
+test("um só botão de filtro e uma só escolha de colunas", () => {
+  expect(using(/\bListFilter\b/)).toEqual(["components/filter-button.tsx"])
+  expect(using(/\bColumns3\b/)).toEqual(["components/columns-menu.tsx"])
+  // no page imports another page
+  expect(using(/from "@\/pages\//).filter((f) => f !== "app/app.tsx")).toEqual(
+    []
+  )
 })

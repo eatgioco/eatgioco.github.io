@@ -9,10 +9,9 @@ import {
 import { useState } from "react"
 
 import { useAccess } from "@/app/access"
-import { CustomInput } from "@/components/custom-input"
-import { FieldInput } from "@/components/field-input"
-import type { Invite } from "@/components/invite-link"
-import { StoresInput } from "@/components/stores-input"
+import { FieldInput } from "@/areas/organization/field-input"
+import type { Invite } from "@/areas/organization/invite-link"
+import { StoresInput } from "@/areas/organization/stores-input"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/window"
@@ -43,6 +42,7 @@ import {
 } from "@/lib/permissions"
 import {
   ALL_STORES,
+  customFields,
   fieldName,
   fieldsOf,
   storeIds,
@@ -70,14 +70,6 @@ const NAME: Record<Section, TextKey> = {
 const isHr = (key: string) => fieldsOf("hr").some((f) => f.key === key)
 const isAgreement = (key: string) =>
   fieldsOf("agreement").some((f) => f.key === key)
-const SUBTITLE: Record<Section, TextKey> = {
-  general: "add.general.hint",
-  hr: "add.optional",
-  agreement: "add.optional",
-  items: "add.optional",
-  custom: "add.optional",
-  access: "add.access.hint",
-}
 /** Two columns. */
 const TWO = "grid gap-x-6 gap-y-5 sm:grid-cols-2"
 const WHO_FILLS = ["person", "me", "later"] as const
@@ -117,7 +109,10 @@ export function AddPerson({
   const [busy, setBusy] = useState(false)
 
   const sections = SECTIONS.filter(
-    (s) => s !== "custom" || data.custom_fields.length > 0
+    (s) =>
+      (s !== "custom" || data.custom_fields.length > 0) &&
+      // the contract only for who may edit personal information
+      (s !== "agreement" || data.can_add_details)
   )
   const at = sections.indexOf(section)
   const roles = data.roles.filter((r) => r.can_give)
@@ -373,7 +368,9 @@ export function AddPerson({
             name={t("add.whoFills")}
             value={hrBy}
             onChange={setHrBy}
-            options={WHO_FILLS.map((w) => ({ id: w, name: `add.hr.${w}` }))}
+            options={WHO_FILLS.filter(
+              (w) => w !== "me" || data.can_add_details
+            ).map((w) => ({ id: w, name: `add.hr.${w}` }))}
           />
         </Field>
         {hrBy === "me" && (
@@ -416,19 +413,25 @@ export function AddPerson({
           onClick={() => setItems([...items, ""])}
         >
           <Plus />
-          {t("add.addItemHint")}
+          {t("add.addItem")}
         </Button>
       </FieldGroup>
     ),
     custom: () => (
       <FieldGroup>
-        {data.custom_fields.map((f) => (
-          <CustomInput
-            key={f.id}
-            field={f}
-            value={custom[f.id] ?? ""}
-            onChange={(v) => setCustom({ ...custom, [f.id]: v })}
-          />
+        {customFields(data.custom_fields).map((f) => (
+          <Field key={f.key}>
+            <FieldLabel htmlFor={f.key}>
+              {f.custom?.title}
+              {f.custom?.required && " *"}
+            </FieldLabel>
+            <FieldInput
+              field={f}
+              id={f.key}
+              value={custom[f.custom!.id] ?? ""}
+              onChange={(v) => setCustom({ ...custom, [f.custom!.id]: v })}
+            />
+          </Field>
         ))}
       </FieldGroup>
     ),
@@ -479,17 +482,7 @@ export function AddPerson({
             key={section}
             className="flex min-h-0 flex-1 flex-col gap-8 overflow-y-auto p-4 sm:p-8"
           >
-            <header className="flex flex-col gap-1">
-              <h2 className="text-xl font-semibold">{t(NAME[section])}</h2>
-              <p className="text-muted-foreground">
-                {t(
-                  section === "custom" &&
-                    data.custom_fields.some((f) => f.required)
-                    ? "add.general.hint"
-                    : SUBTITLE[section]
-                )}
-              </p>
-            </header>
+            <h2 className="text-xl font-semibold">{t(NAME[section])}</h2>
             {error && <FieldError>{t(error)}</FieldError>}
             {body[section]()}
           </div>

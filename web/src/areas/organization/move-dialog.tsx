@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-import { useAccessChange } from "@/components/access-change"
+import { useAccessChange } from "@/areas/organization/access-change"
 import { Button } from "@/components/button"
 import {
   Dialog,

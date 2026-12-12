@@ -2,7 +2,7 @@ import { useEffect, useState } from "react"
 import { useNavigate } from "react-router"
 
 import { useAccessState } from "@/app/access"
-import { FieldInput } from "@/components/field-input"
+import { FieldInput } from "@/areas/organization/field-input"
 import { LoadFailed, Loading } from "@/components/status"
 import { Button } from "@/components/button"
 import { EntryCard } from "@/components/entry-card"
@@ -23,7 +23,7 @@ import {
   startSession,
   supabase,
 } from "@/lib/supabase"
-import { PasswordForm } from "@/pages/password"
+import { PasswordForm } from "@/areas/organization/password-form"
 
 type Invitation = {
   name: string

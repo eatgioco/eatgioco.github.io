@@ -3,6 +3,7 @@ import { useState } from "react"
 
 import { useAccess } from "@/app/access"
 import { Button } from "@/components/button"
+import { useConfirm } from "@/components/confirm"
 import {
   Dialog,
   DialogContent,
@@ -48,9 +49,13 @@ export function PeopleViews({
   const view = data.views.find((v) => v.id === current)
   const standing = data.views.find((v) => v.is_default)?.id ?? ""
 
-  const run = async (call: PromiseLike<{ error: unknown }>) => {
+  const confirm = useConfirm()
+  const run = async (
+    call: PromiseLike<{ error: { message: string } | null }>
+  ) => {
+    setError(undefined)
     const { error } = await call
-    if (error) setError("error.save")
+    if (error) setError(refusal(error.message))
     else onChanged()
   }
   const save = async (e: React.SubmitEvent) => {
@@ -116,18 +121,28 @@ export function PeopleViews({
           )}
           {view?.mine && (!view.is_default || data.can_edit) && (
             <DropdownMenuItem
-              onSelect={() => {
-                onPick("")
-                void run(
-                  supabase.rpc("archive_people_view", { p_view: view.id })
+              onSelect={() =>
+                confirm.ask(
+                  t("views.deleteConfirm", { name: view.name }),
+                  async () => {
+                    const { error } = await supabase.rpc(
+                      "archive_people_view",
+                      { p_view: view.id }
+                    )
+                    if (error) return refusal(error.message)
+                    onPick("")
+                    onChanged()
+                  },
+                  "views.delete"
                 )
-              }}
+              }
             >
               {t("views.delete")}
             </DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {confirm.dialog}
       {error && !naming && <FieldError>{t(error)}</FieldError>}
       <Dialog open={naming} onOpenChange={setNaming}>
         <DialogContent>

@@ -1,8 +1,8 @@
 import { useState } from "react"
 
-import { useAccessChange } from "@/components/access-change"
+import { useAccessChange } from "@/areas/organization/access-change"
 import { Button } from "@/components/button"
-import { PermissionList } from "@/components/permission-list"
+import { PermissionList } from "@/areas/organization/permission-list"
 import { t } from "@/i18n"
 import {
   choicesIn,

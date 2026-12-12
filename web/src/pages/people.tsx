@@ -1,9 +1,7 @@
 import {
   Ban,
   ChevronDown,
-  Columns3,
   Download,
-  ListFilter,
   Mail,
   Plus,
   Search,
@@ -13,26 +11,27 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { useState } from "react"
-import { Link, useNavigate } from "react-router"
+import { Link, useLocation, useNavigate } from "react-router"
 
 import { useAccess } from "@/app/access"
-import { AddPerson } from "@/components/add-person"
-import { EditTable } from "@/components/edit-table"
-import { Organization } from "@/components/organization"
-import { PeopleViews } from "@/components/people-views"
+import { AddPerson } from "@/areas/organization/add-person"
+import { EditTable } from "@/areas/organization/edit-table"
+import { Organization } from "@/areas/organization/organization"
+import { PeopleViews } from "@/areas/organization/people-views"
 import {
   PersonMenu,
   usePersonActions,
   type PersonActions,
-} from "@/components/person-actions"
-import { PersonStatus } from "@/components/person-status"
+} from "@/areas/organization/person-actions"
+import { PersonStatus } from "@/areas/organization/person-status"
 import { LoadFailed, Loading } from "@/components/status"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/button"
+import { ColumnsMenu } from "@/components/columns-menu"
+import { FilterButton } from "@/components/filter-button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
@@ -40,11 +39,6 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
 import {
   Select,
   SelectContent,
@@ -66,7 +60,6 @@ import { normalize } from "@/lib/contacts"
 import { downloadCsv } from "@/lib/csv"
 import {
   INACTIVE,
-  statusOf,
   useOverview,
   type Member,
   type Overview,
@@ -101,7 +94,7 @@ const storesOf = (m: Member, data: Overview) =>
         .map((s) => s.name)
         .join(", ") || t("common.nothing")
 
-const statusName = (m: Member) => t(`status.${statusOf(m)}`)
+const statusName = (m: Member) => t(`status.${m.status}`)
 
 const DAY = 86400000
 /** "3 months ago" */
@@ -132,7 +125,12 @@ export function PeoplePage() {
   const [chosen, setChosen] = useState<string[]>([])
   const [adding, setAdding] = useState(false)
   const [searching, setSearching] = useState(false)
-  const [editing, setEditing] = useState<string[]>()
+  // Editing belongs to the address it started on: "Organization" in its header
+  // opens the list again.
+  const here = useLocation().key
+  const [edit, setEdit] = useState<{ ids: string[]; at: string }>()
+  const editing = edit?.at === here ? edit.ids : undefined
+  const setEditing = (ids?: string[]) => setEdit(ids && { ids, at: here })
   const actions = usePersonActions(data, reload)
 
   // It opens in the default view, until another one is picked.
@@ -143,7 +141,7 @@ export function PeoplePage() {
 
   const rows =
     data?.members.filter((m) => {
-      const is = statusOf(m)
+      const is = m.status
       return (
         !m.external &&
         normalize(m.name).includes(normalize(search.trim())) &&
@@ -211,7 +209,7 @@ export function PeoplePage() {
     if (c === "hired") return m.hired ? sinceText(m.hired) : t("common.nothing")
     return (
       <div className="flex flex-col items-start gap-1">
-        <PersonStatus status={statusOf(m)} />
+        <PersonStatus status={m.status} />
         {m.status === "invited" && m.invite && <InviteDates {...m.invite} />}
       </div>
     )
@@ -238,47 +236,35 @@ export function PeoplePage() {
       {data && (
         <>
           <div className="flex flex-wrap items-center gap-2">
-            <Popover>
-              <PopoverTrigger asChild>
+            <FilterButton count={filters}>
+              {filter("person.role", "role", [
+                { id: "any", name: t("people.anyRole") },
+                ...data.roles,
+              ])}
+              {filter("person.stores", "store", [
+                { id: "any", name: t("people.anyStore") },
+                ...data.stores,
+              ])}
+              {filter("people.access", "status", [
+                { id: "any", name: t("people.anyStatus") },
+                { id: "active", name: t("status.active") },
+                { id: "inactive", name: t("status.inactive") },
+                ...INACTIVE.map((s) => ({
+                  id: s,
+                  name: t(`status.${s}`),
+                })),
+              ])}
+              {filters > 0 && (
                 <Button
                   variant="outline"
-                  size={filters > 0 ? "default" : "icon"}
-                  aria-label={t("people.filter")}
+                  onClick={() =>
+                    change({ role: "any", store: "any", status: "any" })
+                  }
                 >
-                  <ListFilter />
-                  {filters > 0 && filters}
+                  {t("people.clear")}
                 </Button>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="flex flex-col gap-4">
-                {filter("person.role", "role", [
-                  { id: "any", name: t("people.anyRole") },
-                  ...data.roles,
-                ])}
-                {filter("person.stores", "store", [
-                  { id: "any", name: t("people.anyStore") },
-                  ...data.stores,
-                ])}
-                {filter("people.access", "status", [
-                  { id: "any", name: t("people.anyStatus") },
-                  { id: "active", name: t("status.active") },
-                  { id: "inactive", name: t("status.inactive") },
-                  ...INACTIVE.map((s) => ({
-                    id: s,
-                    name: t(`status.${s}`),
-                  })),
-                ])}
-                {filters > 0 && (
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      change({ role: "any", store: "any", status: "any" })
-                    }
-                  >
-                    {t("people.clear")}
-                  </Button>
-                )}
-              </PopoverContent>
-            </Popover>
+              )}
+            </FilterButton>
             <PeopleViews
               data={data}
               current={current}
@@ -311,35 +297,18 @@ export function PeoplePage() {
                   <Search />
                 </Button>
               )}
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label={t("people.columns")}
-                  >
-                    <Columns3 />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-auto">
-                  {COLUMNS.map((c) => (
-                    <DropdownMenuCheckboxItem
-                      key={c}
-                      checked={columns.includes(c)}
-                      onSelect={(e) => e.preventDefault()}
-                      onCheckedChange={(on) =>
-                        change({
-                          columns: COLUMNS.filter((x) =>
-                            x === c ? on : columns.includes(x)
-                          ),
-                        })
-                      }
-                    >
-                      {t(COLUMN_NAME[c])}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <ColumnsMenu
+                groups={[
+                  {
+                    columns: COLUMNS.map((c) => ({
+                      key: c,
+                      name: t(COLUMN_NAME[c]),
+                    })),
+                  },
+                ]}
+                on={columns}
+                onChange={(on) => change({ columns: on as typeof columns })}
+              />
               {data.can_export && (
                 <Button variant="outline" onClick={() => exportRows(rows)}>
                   <Download />
@@ -550,7 +519,7 @@ function BulkMenu({
         {picked.some((m) => m.can_deactivate) && (
           <>
             <DropdownMenuSeparator />
-            {/* Works with part C. */}
+            {/* Inactive until it works (CLAUDE.md). */}
             <DropdownMenuItem variant="destructive" disabled>
               <Ban />
               {t("person.deactivate")}

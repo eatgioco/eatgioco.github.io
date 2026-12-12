@@ -60,6 +60,7 @@ const ALL = ["self", "stores", "company"]
 const overview = {
   can_edit: true,
   can_add: true,
+  can_add_details: true,
   can_export: true,
   all_stores: true,
   can_bulk: true,
@@ -743,7 +744,7 @@ test("adicionar pessoa: secções, cópia, obrigatórios e convite", async () =>
   await userEvent.type(d.getByLabelText("Salário bruto"), "1.200,50")
   await userEvent.tab()
   await userEvent.click(at("O que se entrega"))
-  await userEvent.click(at("Adicionar item (chaves, farda, cartão…)"))
+  await userEvent.click(at("Adicionar item"))
   await userEvent.type(d.getByLabelText("Item 1"), "Chave")
   await userEvent.click(at("Acesso"))
   await userEvent.click(at("Link por WhatsApp"))
@@ -1103,7 +1104,9 @@ test("lista: barra das escolhidas, ações e editar em tabela", async () => {
   await userEvent.paste("b@x.pt\nr@x.pt\t930000000")
   screen.getByText("2 pessoas · 4 alterações")
   await userEvent.click(screen.getByRole("button", { name: "Colunas" }))
-  await userEvent.click(await screen.findByRole("switch", { name: "NIF" }))
+  await userEvent.click(
+    await screen.findByRole("menuitemcheckbox", { name: "NIF" })
+  )
   await userEvent.keyboard("{Escape}")
   screen.getByRole("columnheader", { name: "NIF" })
   await userEvent.click(screen.getByRole("button", { name: "Guardar" }))
@@ -1119,6 +1122,21 @@ test("lista: barra das escolhidas, ações e editar em tabela", async () => {
     },
     p_confirm: null,
   })
+  // "Organização" in the header goes back to the list
+  await userEvent.click(
+    await screen.findByRole("checkbox", { name: "Escolher Rui" })
+  )
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Editar em tabela" })
+  )
+  await userEvent.click(
+    within(screen.getByRole("navigation", { name: "Onde estás" })).getByRole(
+      "link",
+      { name: "Organização" }
+    )
+  )
+  await screen.findByRole("button", { name: "Adicionar pessoa" })
+  expect(screen.queryByRole("heading", { name: "Editar em tabela" })).toBeNull()
 })
 
 const menu = async (button: string) => {
@@ -1223,7 +1241,8 @@ test("função: juntar pessoas, mudar de função e escolher quem vê", async ()
   await waitFor(() => expect(sent("change_access")).toHaveLength(1))
   await menu("Ações: Rui")
   await choose("Mudar para outra função")
-  await pick("Função", "Administrator")
+  // Rui is not active yet: never Administrator
+  await pick("Função", "Livre")
   await save()
   await waitFor(() => expect(sent("change_access")).toHaveLength(2))
   await userEvent.click(screen.getByRole("tab", { name: "Visibilidade" }))
@@ -1237,7 +1256,7 @@ test("função: juntar pessoas, mudar de função e escolher quem vê", async ()
   await waitFor(() => expect(sent("change_access")).toHaveLength(3))
   expect(sent("change_access").map((c) => c.p_change)).toEqual([
     { type: "move", role: "r1", members: ["m1"] },
-    { type: "move", role: "r0", members: ["m2"] },
+    { type: "move", role: "r2", members: ["m2"] },
     { type: "visibility", role: "r1", visibility: "roles", seen: ["r3"] },
   ])
 })

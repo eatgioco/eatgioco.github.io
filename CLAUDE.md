@@ -28,6 +28,16 @@ Cada decisão nova do Manel entra aqui numa linha.
 - Menu de ações: um só ícone (⋯) e uma só posição, no fim da linha (`components/actions-button.tsx`). Botão de gravar: sempre "Save". (12/12/2026)
 - Listas: sempre com caixa e contorno, na largura toda (`components/table.tsx`, `components/list.tsx`). (12/12/2026)
 - Páginas de detalhe: cabeçalho "[secção] › [nome ⌄]"; a secção volta à lista, o nome abre a lista para saltar; sem níveis intermédios. (12/12/2026)
+- Inventário: `docs/inventory.md` tem uma linha por ecrã e por função (botões, separadores, menus, janelas, ações): o que faz e onde está. Atualiza-se em cada trabalho. Quando uma opção sai, escreve-se onde a função continua; nenhuma função desaparece sem ficar escrito. (12/12/2026)
+- Código limpo: uma área só fica fechada sem pontas soltas (opções repetidas, botões sem função, coisas por decidir, código morto, peças duplicadas). O que deixa de se usar vai para `_apagar/`. Antes de dizer que uma área está fechada, revisão do código por um revisor independente (agente novo, que não escreveu o código) e correção do que ele encontrar. Só se passa à área seguinte com a anterior fechada. (12/12/2026)
+- Pastas e nomes do `web/src` (sempre esta lógica, para cada área nova encaixar no sítio certo; nomes de ficheiros em inglês, minúsculas com hífen): (12/12/2026)
+  `pages/<endereço>.tsx` — um ficheiro por endereço de `config/routes.json`, com o mesmo nome;
+  `components/<peça>.tsx` — só as peças únicas de todo o OS (as das regras acima: cabeçalho, separadores, botões, janela, confirmação, menu ⋯, lista, tabela, cartão de entrada, estados);
+  `components/ui/` — o shadcn/ui tal como vem (nenhum ecrã o importa diretamente);
+  `areas/<área>/<parte>.tsx` — o que só uma área usa (ex.: `areas/organization/add-person.tsx`);
+  `lib/<assunto>.ts` — dados e regras sem ecrã (leituras e escritas no Supabase, cálculos);
+  `app/` — o esqueleto (endereços, menu, acessos) e os testes; `config/` — endereços e definições;
+  `i18n/en.ts` e `pt.ts` — textos, chaves `<ecrã-ou-área>.<coisa>`; `theme/tokens.css` — cores e letras.
 
 # GIOCO OS — contexto para o Claude Code
 

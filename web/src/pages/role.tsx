@@ -3,12 +3,12 @@ import { useState } from "react"
 import { Link, Navigate, useSearchParams } from "react-router"
 
 import { useAccess } from "@/app/access"
-import { useAccessChange } from "@/components/access-change"
+import { useAccessChange } from "@/areas/organization/access-change"
 import { PageHeader } from "@/components/page-header"
-import { MoveDialog } from "@/components/move-dialog"
-import { PermissionList } from "@/components/permission-list"
-import { PersonStatus } from "@/components/person-status"
-import { RoleMenu } from "@/components/role-menu"
+import { MoveDialog } from "@/areas/organization/move-dialog"
+import { PermissionList } from "@/areas/organization/permission-list"
+import { PersonStatus } from "@/areas/organization/person-status"
+import { RoleMenu } from "@/areas/organization/role-menu"
 import { List } from "@/components/list"
 import { LoadFailed, Loading } from "@/components/status"
 import { ActionsButton } from "@/components/actions-button"
@@ -59,7 +59,6 @@ import {
   onlyOn,
   sameGrants,
   setGrant,
-  statusOf,
   useOverview,
   VISIBILITIES,
   type Grants,
@@ -190,7 +189,7 @@ function People({
               <Link to={`/${routes.person}?id=${m.id}`}>{m.name}</Link>
             </TableCell>
             <TableCell>
-              <PersonStatus status={statusOf(m)} />
+              <PersonStatus status={m.status} />
             </TableCell>
             {menu && <TableCell className="text-right">{menu(m)}</TableCell>}
           </TableRow>
@@ -220,7 +219,8 @@ function Employees({ role, data, reload }: Props) {
       m.role_id !== role.id &&
       !m.external &&
       !m.is_me &&
-      (role.key !== ADMINISTRATOR || !m.only_pin)
+      // an administrator signs in with a password: active and not only by PIN
+      (role.key !== ADMINISTRATOR || (m.status === "active" && !m.only_pin))
   )
   return (
     <>
@@ -263,7 +263,9 @@ function Employees({ role, data, reload }: Props) {
           heading="role.move"
           roles={data.roles.filter(
             (r) =>
-              r.id !== role.id && (r.key !== ADMINISTRATOR || !moving.only_pin)
+              r.id !== role.id &&
+              (r.key !== ADMINISTRATOR ||
+                (moving.status === "active" && !moving.only_pin))
           )}
           onClose={() => setMoving(undefined)}
           onDone={done}

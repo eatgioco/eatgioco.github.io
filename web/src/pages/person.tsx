@@ -3,14 +3,15 @@ import { useState } from "react"
 import { useSearchParams } from "react-router"
 
 import { useAccess } from "@/app/access"
-import { useAccessChange } from "@/components/access-change"
-import { FieldInput } from "@/components/field-input"
+import { useAccessChange } from "@/areas/organization/access-change"
+import { FieldInput } from "@/areas/organization/field-input"
+import { useConfirm } from "@/components/confirm"
 import { PageHeader } from "@/components/page-header"
-import { PersonPermissions } from "@/components/person-permissions"
+import { PersonPermissions } from "@/areas/organization/person-permissions"
 import {
   usePersonActions,
   type PersonActions,
-} from "@/components/person-actions"
+} from "@/areas/organization/person-actions"
 import { List } from "@/components/list"
 import { LoadFailed, Loading } from "@/components/status"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
@@ -57,7 +58,7 @@ import {
   type PersonPageData,
 } from "@/lib/person"
 import { supabase } from "@/lib/supabase"
-import { PasswordForm } from "@/pages/password"
+import { PasswordForm } from "@/areas/organization/password-form"
 
 const field = (key: string) => FIELDS.find((f) => f.key === key)!
 
@@ -100,7 +101,7 @@ function PersonView({
 }) {
   const member = org?.members.find((m) => m.id === p.id)
   // Only who changes access, never their own, and an administrator has everything.
-  const canChange =
+  const canChangeAccess =
     !!member &&
     !!org?.can_edit &&
     !member.is_me &&
@@ -121,7 +122,7 @@ function PersonView({
       show: true,
     },
     { id: "notes", name: "person.notes", show: !!p.notes },
-    { id: "permissions", name: "person.permissions", show: canChange },
+    { id: "permissions", name: "person.permissions", show: canChangeAccess },
   ]
   return (
     <>
@@ -154,7 +155,7 @@ function PersonView({
         actions={
           <div className="flex gap-2">
             {p.can.access && (
-              // Works with part C.
+              // Inactive until it works (CLAUDE.md).
               <Button variant="outline" disabled>
                 {t("person.enterAs")}
               </Button>
@@ -199,7 +200,7 @@ function PersonView({
                 <Security p={p} actions={actions} reload={reload} />
               )}
             </TabsContent>
-            {canChange && member && org && (
+            {canChangeAccess && member && org && (
               <TabsContent value="permissions">
                 <PersonPermissions
                   key={JSON.stringify(member.exceptions ?? {}) + member.role_id}
@@ -250,6 +251,8 @@ function Details({
             f={field(k)}
             reload={reload}
             copy={k === "email"}
+            // Somebody else's email changes in Login and security, not here.
+            readOnly={k === "email" && !p.is_me}
           />
         ))}
       <EditField
@@ -307,6 +310,7 @@ function EditField({
   f,
   reload,
   copy,
+  readOnly,
   text,
   roles,
   stores,
@@ -315,6 +319,7 @@ function EditField({
   f: PersonField
   reload: () => void
   copy?: boolean
+  readOnly?: boolean
   /** What is read, when it is not the value itself. */
   text?: string
   roles?: { id: string; name: string }[]
@@ -346,7 +351,7 @@ function EditField({
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={`${t("invite.copy")}: ${name}`}
+              aria-label={`${t("common.copy")}: ${name}`}
               onClick={() => void navigator.clipboard.writeText(value)}
             >
               <Copy />
@@ -355,6 +360,7 @@ function EditField({
           {saved ? (
             <Check aria-label={t("common.saved")} className="size-4" />
           ) : (
+            !readOnly &&
             canChange(p, f) && (
               <Button
                 variant="ghost"
@@ -416,7 +422,7 @@ function Documents({ p }: { p: PersonPageData }) {
     <>
       <TabHeader>
         {p.can.documents && (
-          // The files will live in SharePoint: waiting for Manel's yes on where.
+          // Inactive until the files are stored (CLAUDE.md).
           <Button variant="outline" disabled>
             <Upload />
             {t("person.upload")}
@@ -436,9 +442,12 @@ function Documents({ p }: { p: PersonPageData }) {
 function Items({ p, reload }: { p: PersonPageData; reload: () => void }) {
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState<TextKey>()
+  const [busy, setBusy] = useState(false)
   const run = async (q: PromiseLike<{ error: { message: string } | null }>) => {
     setError(undefined)
+    setBusy(true)
     const { error } = await q
+    setBusy(false)
     if (error) return setError(refusal(error.message))
     setAdding(false)
     reload()
@@ -453,7 +462,7 @@ function Items({ p, reload }: { p: PersonPageData; reload: () => void }) {
           </Button>
         )}
       </TabHeader>
-      {error && <FieldError>{t(error)}</FieldError>}
+      {error && !adding && <FieldError>{t(error)}</FieldError>}
       <List>
         {(p.items ?? []).map((i) => (
           <li key={i.id} className="flex flex-wrap items-center gap-4 py-3">
@@ -477,6 +486,7 @@ function Items({ p, reload }: { p: PersonPageData; reload: () => void }) {
                 <Button
                   variant="outline"
                   size="sm"
+                  disabled={busy}
                   onClick={() =>
                     run(supabase.rpc("return_item", { p_item: i.id }))
                   }
@@ -493,7 +503,9 @@ function Items({ p, reload }: { p: PersonPageData; reload: () => void }) {
       </List>
       {adding && (
         <AddItem
-          onClose={() => setAdding(false)}
+          error={error}
+          busy={busy}
+          onClose={() => (setAdding(false), setError(undefined))}
           onSave={(name, on) =>
             run(
               supabase.rpc("hand_item", {
@@ -510,9 +522,13 @@ function Items({ p, reload }: { p: PersonPageData; reload: () => void }) {
 }
 
 function AddItem({
+  error,
+  busy,
   onClose,
   onSave,
 }: {
+  error?: TextKey
+  busy: boolean
   onClose: () => void
   onSave: (name: string, on: string) => void
 }) {
@@ -554,11 +570,12 @@ function AddItem({
               onChange={(e) => setOn(e.target.value)}
             />
           </Field>
+          {error && <FieldError>{t(error)}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {t("common.cancel")}
             </Button>
-            <Button type="submit" disabled={!name.trim() || !on}>
+            <Button type="submit" disabled={busy || !name.trim() || !on}>
               {t("common.save")}
             </Button>
           </DialogFooter>
@@ -604,7 +621,10 @@ function Notes({ p, reload }: { p: PersonPageData; reload: () => void }) {
           <li className="py-3 text-muted-foreground">{t("notes.none")}</li>
         )}
       </List>
-      <Dialog open={writing} onOpenChange={setWriting}>
+      <Dialog
+        open={writing}
+        onOpenChange={(o) => (setWriting(o), setError(undefined))}
+      >
         <DialogContent>
           <form onSubmit={save} className="flex flex-col gap-4">
             <DialogHeader>
@@ -656,7 +676,7 @@ function Row({
   )
 }
 
-/** Login and security, of somebody else. Part C turns on the ones disabled. */
+/** Login and security, of somebody else. What does not work yet is inactive. */
 function Security({
   p,
   actions,
@@ -670,14 +690,24 @@ function Security({
   const [pin, setPin] = useState<string>()
   const [error, setError] = useState<TextKey>()
   const admin = p.can.access
-  const newPin = async () => {
-    setError(undefined)
-    const { data, error } = await supabase.rpc("new_pin", { p_member: p.id })
-    if (error) return setError(refusal(error.message))
-    setPin(String(data))
-  }
+  const confirm = useConfirm()
+  // The current PIN stops working at once: asked first.
+  const newPin = () =>
+    confirm.ask(
+      t("security.newPinConfirm", { name: p.name }),
+      async () => {
+        setError(undefined)
+        const { data, error } = await supabase.rpc("new_pin", {
+          p_member: p.id,
+        })
+        if (error) return refusal(error.message)
+        setPin(String(data))
+      },
+      "security.newPin"
+    )
   return (
     <>
+      {confirm.dialog}
       {error && <FieldError>{t(error)}</FieldError>}
       <List>
         <Row label="person.field.email" value={p.fields?.email}>

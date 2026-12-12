@@ -1,4 +1,5 @@
 // Every confirmation is a window of the OS, never the browser's (CLAUDE.md).
+// ask(question, yes, word): "yes" may return a refusal, shown in the window.
 import { useState } from "react"
 
 import { Button } from "@/components/button"
@@ -9,32 +10,48 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/window"
-import { t } from "@/i18n"
+import { FieldError } from "@/components/ui/field"
+import { t, type TextKey } from "@/i18n"
+
+type Yes = () => void | TextKey | Promise<void | TextKey | undefined>
 
 export function useConfirm() {
-  const [asked, setAsked] = useState<{ text: string; yes: () => void }>()
-  const ask = (text: string, yes: () => void) => setAsked({ text, yes })
-  const window = asked && (
-    <Dialog open onOpenChange={(o) => !o && setAsked(undefined)}>
+  const [asked, setAsked] = useState<{
+    text: string
+    yes: Yes
+    word: TextKey
+  }>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<TextKey>()
+  const close = () => (setAsked(undefined), setError(undefined))
+  const ask = (text: string, yes: Yes, word: TextKey = "common.confirm") =>
+    setAsked({ text, yes, word })
+  const dialog = asked && (
+    <Dialog open onOpenChange={(o) => !o && close()}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{asked.text}</DialogTitle>
         </DialogHeader>
+        {error && <FieldError>{t(error)}</FieldError>}
         <DialogFooter>
-          <Button variant="outline" onClick={() => setAsked(undefined)}>
+          <Button variant="outline" onClick={close}>
             {t("common.cancel")}
           </Button>
           <Button
-            onClick={() => {
-              setAsked(undefined)
-              asked.yes()
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              const refused = await asked.yes()
+              setBusy(false)
+              if (refused) setError(refused)
+              else close()
             }}
           >
-            {t("common.confirm")}
+            {t(asked.word)}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   )
-  return { ask, window }
+  return { ask, dialog }
 }

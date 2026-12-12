@@ -68,6 +68,9 @@ export async function startSession(data: Record<string, unknown>) {
   return !error
 }
 
+/** Did this session come in with a PIN? */
+export const signedInByPin = () => !!sessionStorage.getItem(PIN_FLAG)
+
 /** Signs in with name + PIN. Returns undefined when it worked, or an error code. */
 export async function signInWithPin(name: string, pin: string) {
   const r = await callWorker("/pin", { name, pin })

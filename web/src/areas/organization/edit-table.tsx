@@ -3,15 +3,25 @@ import {
   keepContractTypes,
   type ContractType,
 } from "@/lib/contracts"
-import { ArrowDownUp, Columns3, ListFilter } from "lucide-react"
+import { ArrowDownUp } from "lucide-react"
 import { useCallback, useState } from "react"
 
 import { useAccess } from "@/app/access"
-import { useAccessChange } from "@/components/access-change"
-import { FieldInput, type Named } from "@/components/field-input"
+import { useAccessChange } from "@/areas/organization/access-change"
+import { FieldInput, type Named } from "@/areas/organization/field-input"
 import { LoadFailed, Loading } from "@/components/status"
 import { Button } from "@/components/button"
+import { ColumnsMenu } from "@/components/columns-menu"
+import { FilterButton } from "@/components/filter-button"
 import { PageHeader } from "@/components/page-header"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/table"
 import routes from "@/config/routes.json"
 import {
   DropdownMenu,
@@ -23,18 +33,12 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Field, FieldLabel } from "@/components/ui/field"
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover"
-import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { t, type TextKey } from "@/i18n"
 import { normalize } from "@/lib/contacts"
 import {
@@ -268,28 +272,17 @@ export function EditTable({
       {table && (
         <>
           <div className="flex flex-wrap gap-2">
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline">
-                  <ListFilter />
-                  {t("people.filter")}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="start" className="flex flex-col gap-4">
-                {pickFilter(
-                  "role",
-                  "person.role",
-                  "people.anyRole",
-                  data.roles
-                )}
-                {pickFilter(
-                  "store",
-                  "person.stores",
-                  "people.anyStore",
-                  data.stores
-                )}
-              </PopoverContent>
-            </Popover>
+            <FilterButton
+              count={Object.values(filter).filter((v) => v !== "any").length}
+            >
+              {pickFilter("role", "person.role", "people.anyRole", data.roles)}
+              {pickFilter(
+                "store",
+                "person.stores",
+                "people.anyStore",
+                data.stores
+              )}
+            </FilterButton>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline">
@@ -325,153 +318,112 @@ export function EditTable({
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button variant="outline">
-                  <Columns3 />
-                  {t("people.columns")}
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent
-                align="start"
-                className="flex max-h-[70svh] flex-col gap-4 overflow-y-auto"
-              >
-                <h2 className="font-medium">{t("people.columns")}</h2>
-                {GROUPS.map((g) => ({
-                  ...g,
-                  fields: all.filter((f) => f.group === g.id),
-                }))
-                  .filter((g) => g.fields.length > 0)
-                  .map((g) => (
-                    <section key={g.id} className="flex flex-col gap-3">
-                      <h3 className="text-xs text-muted-foreground">
-                        {t(g.name)}
-                      </h3>
-                      {g.fields.map((f) => (
-                        <Field orientation="horizontal" key={f.key}>
-                          <FieldLabel htmlFor={"column-" + f.key}>
-                            {fieldName(f)}
-                          </FieldLabel>
-                          <Switch
-                            id={"column-" + f.key}
-                            checked={on.includes(f.key)}
-                            onCheckedChange={(v) =>
-                              setOn(
-                                v
-                                  ? [...on, f.key]
-                                  : on.filter((k) => k !== f.key)
-                              )
-                            }
-                          />
-                        </Field>
-                      ))}
-                    </section>
-                  ))}
-              </PopoverContent>
-            </Popover>
+            <ColumnsMenu
+              groups={GROUPS.map((g) => ({
+                name: t(g.name),
+                columns: all
+                  .filter((f) => f.group === g.id)
+                  .map((f) => ({ key: f.key, name: fieldName(f) })),
+              })).filter((g) => g.columns.length > 0)}
+              on={on}
+              onChange={setOn}
+            />
           </div>
-          <div className="w-full overflow-x-auto rounded-md border">
-            <table className="w-full border-collapse text-sm">
-              <thead>
-                <tr className="bg-muted text-left">
-                  <th className="border p-2 font-medium">
-                    {t("people.employee")}
-                  </th>
-                  {columns.map((f) => (
-                    <th key={f.key} className="border p-2 font-medium">
-                      {fieldName(f)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((p, row) => (
-                  <tr key={p.id} data-row={row}>
-                    <th
-                      scope="row"
-                      className="border bg-muted p-2 text-left font-normal whitespace-nowrap"
-                    >
-                      {p.name}
-                    </th>
-                    {columns.map((f, col) => {
-                      const can = editable(p, f)
-                      const value = now(p, f)
-                      const here =
-                        active?.key === f.key && active.row === row && can
-                      const filling =
-                        active?.key === f.key &&
-                        fillTo !== undefined &&
-                        row > active.row &&
-                        row <= fillTo
-                      return (
-                        <td
-                          key={f.key}
-                          data-changed={isChanged(p, f) || undefined}
-                          data-readonly={!can || undefined}
-                          data-filling={filling || undefined}
-                          className="relative min-w-40 border p-0 data-changed:bg-ring/30 data-filling:bg-accent data-readonly:bg-muted"
-                          onFocusCapture={() => setActive({ row, key: f.key })}
-                          onPaste={(e) => paste(e, row, col)}
-                          onCopy={(e) => {
-                            if (e.target instanceof HTMLInputElement) return
-                            e.preventDefault()
-                            e.clipboardData.setData(
-                              "text/plain",
-                              shown(f, value, names)
-                            )
-                          }}
-                        >
-                          {can ? (
-                            <FieldInput
-                              field={f}
-                              flat
-                              id={`cell-${p.id}-${f.key}`}
-                              label={`${fieldName(f)}: ${p.name}`}
-                              value={value}
-                              onChange={(v) => set([{ p, f, v }])}
-                              roles={roles}
-                              stores={data.stores}
-                            />
-                          ) : (
-                            <span className="p-2 text-muted-foreground">
-                              {shown(f, value, names)}
-                            </span>
-                          )}
-                          {here && (
-                            <span
-                              aria-hidden
-                              data-slot="fill"
-                              className="absolute -right-1 -bottom-1 z-10 size-2.5 cursor-crosshair touch-none border bg-primary"
-                              onPointerDown={(e) => {
-                                e.preventDefault()
-                                e.currentTarget.setPointerCapture(e.pointerId)
-                                setFillTo(row)
-                              }}
-                              onPointerMove={(e) => {
-                                if (fillTo === undefined) return
-                                const to = rowAt(e)
-                                if (to >= row) setFillTo(to)
-                              }}
-                              onPointerUp={() => {
-                                if (fillTo !== undefined)
-                                  set(
-                                    rows
-                                      .slice(row + 1, fillTo + 1)
-                                      .map((x) => ({ p: x, f, v: value }))
-                                  )
-                                setFillTo(undefined)
-                              }}
-                              onPointerCancel={() => setFillTo(undefined)}
-                            />
-                          )}
-                        </td>
-                      )
-                    })}
-                  </tr>
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted">
+                <TableHead className="border">{t("people.employee")}</TableHead>
+                {columns.map((f) => (
+                  <TableHead key={f.key} className="border">
+                    {fieldName(f)}
+                  </TableHead>
                 ))}
-              </tbody>
-            </table>
-          </div>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((p, row) => (
+                <TableRow key={p.id} data-row={row}>
+                  <TableHead scope="row" className="border bg-muted">
+                    {p.name}
+                  </TableHead>
+                  {columns.map((f, col) => {
+                    const can = editable(p, f)
+                    const value = now(p, f)
+                    const here =
+                      active?.key === f.key && active.row === row && can
+                    const filling =
+                      active?.key === f.key &&
+                      fillTo !== undefined &&
+                      row > active.row &&
+                      row <= fillTo
+                    return (
+                      <TableCell
+                        key={f.key}
+                        data-changed={isChanged(p, f) || undefined}
+                        data-readonly={!can || undefined}
+                        data-filling={filling || undefined}
+                        className="relative min-w-40 border p-0 data-changed:bg-ring/30 data-filling:bg-accent data-readonly:bg-muted"
+                        onFocusCapture={() => setActive({ row, key: f.key })}
+                        onPaste={(e) => paste(e, row, col)}
+                        onCopy={(e) => {
+                          if (e.target instanceof HTMLInputElement) return
+                          e.preventDefault()
+                          e.clipboardData.setData(
+                            "text/plain",
+                            shown(f, value, names)
+                          )
+                        }}
+                      >
+                        {can ? (
+                          <FieldInput
+                            field={f}
+                            flat
+                            id={`cell-${p.id}-${f.key}`}
+                            label={`${fieldName(f)}: ${p.name}`}
+                            value={value}
+                            onChange={(v) => set([{ p, f, v }])}
+                            roles={roles}
+                            stores={data.stores}
+                          />
+                        ) : (
+                          <span className="p-2 text-muted-foreground">
+                            {shown(f, value, names)}
+                          </span>
+                        )}
+                        {here && (
+                          <span
+                            aria-hidden
+                            data-slot="fill"
+                            className="absolute -right-1 -bottom-1 z-10 size-2.5 cursor-crosshair touch-none border bg-primary"
+                            onPointerDown={(e) => {
+                              e.preventDefault()
+                              e.currentTarget.setPointerCapture(e.pointerId)
+                              setFillTo(row)
+                            }}
+                            onPointerMove={(e) => {
+                              if (fillTo === undefined) return
+                              const to = rowAt(e)
+                              if (to >= row) setFillTo(to)
+                            }}
+                            onPointerUp={() => {
+                              if (fillTo !== undefined)
+                                set(
+                                  rows
+                                    .slice(row + 1, fillTo + 1)
+                                    .map((x) => ({ p: x, f, v: value }))
+                                )
+                              setFillTo(undefined)
+                            }}
+                            onPointerCancel={() => setFillTo(undefined)}
+                          />
+                        )}
+                      </TableCell>
+                    )
+                  })}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
           {rows.length === 0 && <p>{t("people.empty")}</p>}
         </>
       )}

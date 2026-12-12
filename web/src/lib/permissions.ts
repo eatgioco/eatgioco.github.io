@@ -78,6 +78,8 @@ export type PeopleView = {
 export type Overview = {
   can_edit: boolean
   can_add: boolean
+  /** May write personal and contract details when adding someone. */
+  can_add_details: boolean
   can_export: boolean
   /** Do I have every store, including the ones created later? */
   all_stores: boolean
@@ -164,7 +166,6 @@ export const sameGrants = (a: Grants, b: Grants) =>
 /** Why someone is not active yet, or no longer is. */
 export const INACTIVE = ["notInvited", "invited", "deactivated"] as const
 export type Status = "active" | (typeof INACTIVE)[number]
-export const statusOf = (m: Member): Status => m.status
 
 const REFUSALS: Record<string, TextKey> = {
   forbidden: "error.forbidden",

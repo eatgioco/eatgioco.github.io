@@ -1,8 +1,8 @@
 import { useState } from "react"
 
-import { useAccessChange } from "@/components/access-change"
-import { InviteLinks, type Invite } from "@/components/invite-link"
-import { MoveDialog } from "@/components/move-dialog"
+import { useAccessChange } from "@/areas/organization/access-change"
+import { InviteLinks, type Invite } from "@/areas/organization/invite-link"
+import { MoveDialog } from "@/areas/organization/move-dialog"
 import { ActionsButton } from "@/components/actions-button"
 import { Button } from "@/components/button"
 import {
@@ -26,7 +26,12 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { t, type TextKey } from "@/i18n"
-import { ADMINISTRATOR, type Member, type Overview } from "@/lib/permissions"
+import {
+  ADMINISTRATOR,
+  refusal,
+  type Member,
+  type Overview,
+} from "@/lib/permissions"
 import { supabase } from "@/lib/supabase"
 
 type Open = { what: "role" | "store"; members: Member[] }
@@ -38,30 +43,44 @@ export function usePersonActions(
 ) {
   const [open, setOpen] = useState<Open>()
   const [invites, setInvites] = useState<Invite[]>([])
-  const [error, setError] = useState<TextKey>()
+  const [error, setError] = useState<{ why: TextKey; who: string[] }>()
   const close = () => setOpen(undefined)
   const done = () => {
     close()
     reload()
   }
 
-  const invite = async (members: { id: string }[]) => {
+  const invite = async (members: { id: string; name: string }[]) => {
     setError(undefined)
     const made: Invite[] = []
+    const failed: { why: TextKey; who: string[] } = {
+      why: "error.save",
+      who: [],
+    }
     for (const m of members) {
       const { data, error } = await supabase.rpc("invite_person", {
         p_member: m.id,
       })
-      if (error) setError("error.save")
-      else made.push(data as Invite)
+      if (!error) made.push(data as Invite)
+      else {
+        failed.why = refusal(error.message)
+        failed.who.push(m.name)
+      }
     }
+    if (failed.who.length) setError(failed)
     setInvites(made)
     reload()
   }
-  const windows = data && (
+  // The invitation links show even when the list did not load.
+  const windows = (
     <>
-      {error && <FieldError>{t(error)}</FieldError>}
-      {open?.what === "role" && (
+      {error && (
+        <FieldError>
+          {t(error.why)}{" "}
+          {t("invite.notSentTo", { names: error.who.join(", ") })}
+        </FieldError>
+      )}
+      {data && open?.what === "role" && (
         <MoveDialog
           members={open.members}
           heading="people.changeRole"
@@ -75,7 +94,7 @@ export function usePersonActions(
           onDone={done}
         />
       )}
-      {open?.what === "store" && (
+      {data && open?.what === "store" && (
         <StoreDialog
           members={open.members}
           stores={data.stores}
@@ -116,7 +135,7 @@ export function PersonMenu({
       <ActionsButton label={`${t("people.actions")}: ${m.name}`} />
       <DropdownMenuContent align="end" className="w-auto">
         {/* Resending lives only in Login and security. */}
-        {m.can_invite && m.status !== "invited" && (
+        {send && (
           <DropdownMenuItem onSelect={() => void actions.invite([m])}>
             {t("invite.sendOne")}
           </DropdownMenuItem>

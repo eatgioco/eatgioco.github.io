@@ -571,6 +571,8 @@ try {
       const v = (await tenta(`select access_overview('${E.A}') as v`)).linhas[0].v;
       const dar = v.roles.filter((x) => x.can_give).map((x) => x.key);
       verifica(v.can_add && !v.can_edit && dar.includes('employee') && !dar.includes('administrator') && !v.all_stores, '[pessoas] o Store Manager só vê funções que pode dar');
+      const comDados = await junta({ email: 'outra@teste.invalid', details: { gross_pay: '1000' } });
+      verifica(!v.can_add_details && !comDados.ok && /forbidden/.test(comDados.erro), '[pessoas] sem «editar dados pessoais» não grava salário nem contrato ao adicionar');
       const j = await junta({});
       verifica(j.ok && j.linhas[0].r.token.length === 64, '[pessoas] o Store Manager adiciona e convida na sua loja');
       verifica(!(await junta({ last_name: 'Dois', email: 'b@t.pt', stores: [loja2] })).ok && !(await junta({ last_name: 'Dois', email: 'b@t.pt', all_stores: true, stores: [] })).ok, '[pessoas] …não noutra loja');
@@ -753,6 +755,15 @@ try {
   U.pinAdmin = uid();
   await q(`insert into auth.users (id, email) values ($1, 'pin-admin@teste.invalid')`, [U.pinAdmin]);
   await q('update members set pin_user_id = $1 where id = $2', [U.pinAdmin, mAdmin]);
+  {
+    const conta = async (amr) => {
+      await q(`select set_config('request.jwt.claim.sub', $1, true)`, [U.pinAdmin]);
+      await q(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: U.pinAdmin, amr })]);
+      return (await q('select count(*)::int as n from gioco.me($1)', [E.A])).rows[0].n;
+    };
+    verifica(await conta([{ method: 'otp' }]) === 1 && await conta([{ method: 'password' }]) === 0,
+      '[pin] uma conta de PIN só vale entrando pelo PIN, nunca com palavra-passe');
+  }
   await como('pinAdmin', async () => {
     const a = (await tenta('select my_access() as a')).linhas[0].a[0];
     verifica(!a.is_admin && ['banking', 'costs', 'team_sensitive', 'people', 'system', 'personal'].every((x) => a.areas[x] === '') && a.areas.settings === 'read' && a.areas.cash === 'write', '[pin] entrar com PIN nunca abre áreas sensíveis, nem ao administrador');
@@ -761,6 +772,8 @@ try {
   });
 
   // ============================================================ línguas
+  const comLingua = async () => (await q(`select count(*)::int as n from members where language is not null`)).rows[0].n;
+  const antes = await comLingua(); // the real Supabase may already have people with a language
   await como('donoA', async () => {
     verifica((await tenta(`select set_my_language('${E.A}', 'pt')`)).ok, '[línguas] cada pessoa escolhe a sua');
     const a = (await tenta('select my_access() as a')).linhas[0].a[0];
@@ -768,7 +781,7 @@ try {
     verifica(!(await tenta(`select set_my_language('${E.A}', 'xxx')`)).ok, '[línguas] código inválido é recusado');
     await tenta(`select set_my_language('${E.B}', 'pt')`);
     await q('reset role');
-    verifica((await q(`select count(*)::int as n from members where language is not null`)).rows[0].n === 1, '[línguas] só muda a da própria pessoa');
+    verifica(await comLingua() === antes + 1, '[línguas] só muda a da própria pessoa');
   });
   await como('staffA', async () => verifica(!(await tenta(`update companies set language = 'pt' where id = '${E.A}' returning id`)).linhas.length, '[línguas] staff não muda a da empresa'));
   await como('adminA', async () => verifica((await tenta(`update companies set language = 'pt' where id = '${E.A}' returning id`)).linhas.length === 1, '[línguas] o administrador muda a da empresa'));
