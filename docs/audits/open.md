@@ -7,4 +7,3 @@ Cada linha aparece a vermelho no mapa (`/app/map`).
 | O quê | Onde | Regra |
 |---|---|---|
 | Ver relatório privado de segurança | supabase/relatorios/ | Segurança (repositório público) |
-| Pôr o título «Role» por cima da lista de funções do filtro, como nos outros filtros | web/src/pages/role.tsx:317 | Homogeneidade (filtro) |
